@@ -3,6 +3,7 @@ import { format, parseISO } from 'date-fns'
 import { diffLineup, extractLineup, isHtml, LINEUP_SECTIONS, missingParts, sameLineup, writeLineup, type Lineup, type LineupChange, type LineupSlot } from '$lib/lineup'
 import { requireRole } from '$lib/server/auth'
 import { getEvent, patchEvent } from '$lib/server/google'
+import { inviteAfterSave } from '$lib/server/invites'
 import { listUsers } from '$lib/server/kv'
 import { appendLog } from '$lib/server/log'
 import { afterResponse } from '$lib/server/mailer'
@@ -71,7 +72,8 @@ const describe = (c: LineupChange) =>
  * the gap between our read and our write.
  *
  * Anyone the save puts on the week gets a bell notice and, later, an email
- * digest ($lib/server/notify).
+ * digest ($lib/server/notify). It also invites them in Google Calendar, once
+ * that's set up ($lib/server/invites).
  */
 export const PUT: RequestHandler = async (event) => {
   const user = requireRole(event, 'isWorshipLeader')
@@ -136,7 +138,10 @@ export const PUT: RequestHandler = async (event) => {
 
   const { theme, playlist, devotion } = info?.after ?? current
   const week = { date, theme, playlist, devotion: { before: current.devotion, after: devotion } }
-  await afterResponse(event.platform, listUsers(env).then((users) => recordLineupSave(env, users, before, after, week, user)))
+  const users = listUsers(env)
+  await afterResponse(event.platform, users.then((all) => recordLineupSave(env, all, before, after, week, user)))
+  // Waited for, so the week reloads knowing who is invited.
+  if (date) await inviteAfterSave(env, date, updated, await users, event.url.origin)
 
   return json({ changes })
 }

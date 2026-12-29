@@ -53,7 +53,7 @@
       access to your personal calendar, email, or Google profile.
     </p>
     <p>
-      When a leader invites the lineup in Google Calendar, the App adds your email
+      When you are put on a lineup, the App may invite you in Google Calendar by adding your email
       address to a private event on the church's account. Google sends you the
       invitation, and the App reads your reply. Other guests can't see your address.
     </p>

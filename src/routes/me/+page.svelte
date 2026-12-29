@@ -1,6 +1,6 @@
 <script lang="ts">
   import { goto, invalidateAll } from '$app/navigation'
-  import { bell } from '$lib/bell.svelte'
+  import BottomNav from '$lib/components/BottomNav.svelte'
   import Segmented from '$lib/components/Segmented.svelte'
   import { tierOf, TIER_LABELS } from '$lib/roles'
   import { getThemePref, setThemePref, THEME_OPTIONS, type ThemePref } from '$lib/theme'
@@ -42,22 +42,6 @@
   function chooseTheme(pref: ThemePref) {
     theme = pref
     setThemePref(pref)
-  }
-
-  let signingOut = $state(false)
-
-  async function signOut() {
-    signingOut = true
-    try {
-      await fetch('/api/auth/logout', { method: 'POST' })
-      // The service worker keeps signed-in pages for offline use; they're not the next person's.
-      if ('caches' in window) await caches.delete('pages').catch(() => {})
-      bell.unread = 0
-      // Leave first: this page needs a user.
-      await goto('/', { invalidateAll: true })
-    } finally {
-      signingOut = false
-    }
   }
 
   let currentPassword = $state('')
@@ -118,15 +102,38 @@
 
 <svelte:head><title>Me · Praise Team Scheduler</title></svelte:head>
 
-{#snippet passwordForm()}
-  <form onsubmit={savePassword}>
+<div class="page">
+  {#if mustChange}
+    <div class="welcome" role="status">
+      <strong>Welcome, {user.nickname || user.name.split(' ')[0]}!</strong>
+      Before you start, choose your own password. Your current password is the starting one you were given.
+    </div>
+  {/if}
+
+  <h1>{user.name}</h1>
+  <dl class="facts">
+    <dt>Email</dt>
+    <dd>{user.email}</dd>
+    <dt>Access</dt>
+    <dd>{TIER_LABELS[tierOf(user.roles)]}{user.roles.isMedia ? ' · Media' : ''}</dd>
+    {#if user.aliases.length}
+      <dt>Name in the calendar</dt>
+      <dd>{user.aliases.join(', ')}</dd>
+    {/if}
+  </dl>
+  <p class="help">To change your email, access or calendar name, ask a superadmin.</p>
+
+  <form class="card" onsubmit={savePassword}>
+    <h2>{mustChange ? 'Choose your password' : 'Change password'}</h2>
+
     <label>
       Current password
       <input type="password" bind:value={currentPassword} autocomplete="current-password" required disabled={savingPassword} />
     </label>
     <label>
-      New password (at least 8 characters)
+      New password
       <input type="password" bind:value={newPassword} autocomplete="new-password" minlength="8" required disabled={savingPassword} />
+      <span class="help">At least 8 characters.</span>
     </label>
     <label>
       New password again
@@ -137,75 +144,89 @@
       <p class={passwordMessage.ok ? 'ok' : 'error'} role="alert">{passwordMessage.text}</p>
     {/if}
 
-    <button class="btn primary" type="submit" disabled={savingPassword}>{savingPassword ? 'Saving…' : 'Save password'}</button>
+    <button type="submit" disabled={savingPassword}>{savingPassword ? 'Saving…' : 'Save password'}</button>
   </form>
-{/snippet}
 
-<div class="page">
-  {#if mustChange}
-    <h1>Choose your password</h1>
-    <p class="intro">This replaces the starting password you were given.</p>
-    {@render passwordForm()}
-  {:else}
-    <h1>{user.name}</h1>
-    <dl>
-      <dt>Email</dt>
-      <dd>{user.email}</dd>
-      <dt>Access</dt>
-      <dd>{TIER_LABELS[tierOf(user.roles)]}{user.roles.isMedia ? ', media team' : ''}</dd>
-      {#if user.aliases.length}
-        <dt>Calendar name</dt>
-        <dd>{user.aliases.join(', ')}</dd>
-      {/if}
-    </dl>
+  {#if !mustChange}
+    <form class="card" onsubmit={saveNickname}>
+      <h2>Nickname</h2>
+      <label>
+        What the app calls you
+        <input bind:value={nickname} maxlength="40" placeholder={user.name.split(' ')[0]} disabled={savingNickname} />
+      </label>
 
-    <form class="section" onsubmit={saveNickname}>
-      <label for="nickname">Nickname</label>
-      <div class="inline">
-        <input id="nickname" bind:value={nickname} maxlength="40" placeholder={user.name.split(' ')[0]} disabled={savingNickname} />
-        <button class="btn" type="submit" disabled={savingNickname}>{savingNickname ? 'Saving…' : 'Save nickname'}</button>
-      </div>
       {#if nicknameMessage}
         <p class={nicknameMessage.ok ? 'ok' : 'error'} role="alert">{nicknameMessage.text}</p>
       {/if}
+
+      <button type="submit" disabled={savingNickname}>{savingNickname ? 'Saving…' : 'Save nickname'}</button>
     </form>
+  {/if}
 
-    <section class="section">
-      <span class="label">Appearance</span>
-      <Segmented options={THEME_OPTIONS} value={theme} label="Appearance" onchange={chooseTheme} />
-    </section>
-
-    <section class="section">
+  {#if !mustChange}
+    <section class="card">
+      <h2>Notifications</h2>
       <label class="toggle">
         <input type="checkbox" bind:checked={emailAssignments} onchange={saveEmailSetting} disabled={savingEmail} />
-        Email me when I'm put on a lineup
+        <span>Email me when I'm put on a lineup</span>
       </label>
+      <p class="help">
+        Changes are gathered into one email, sent between 7am and 9pm, at most twice a day. They always show under
+        <a href="/notifications">🔔 Notifications</a> either way.
+      </p>
       {#if emailMessage}
         <p class={emailMessage.ok ? 'ok' : 'error'} role="alert">{emailMessage.text}</p>
       {/if}
     </section>
 
-    <details class="section">
-      <summary>Change password</summary>
-      {@render passwordForm()}
-    </details>
-  {/if}
+    <section class="card">
+      <h2>Appearance</h2>
+      <Segmented options={THEME_OPTIONS} value={theme} label="Theme" onchange={chooseTheme} />
+      <p class="help">
+        System follows your phone's dark mode. AMOLED is true black, easiest on OLED screens. Saved on this device only.
+      </p>
+    </section>
 
-  <button class="btn sign-out" onclick={signOut} disabled={signingOut}>{signingOut ? 'Signing out…' : 'Sign out'}</button>
+    <BottomNav active="me" />
+  {/if}
 </div>
 
 <style>
-  .intro {
-    font-size: 15px;
-    color: var(--color-text-secondary);
-    margin-bottom: 16px;
+  .page {
+    max-width: 480px;
+    margin: 0 auto;
+    padding: 20px 16px 96px;
   }
 
-  dl {
+  .welcome {
+    font-size: 14px;
+    line-height: 1.45;
+    background: var(--color-bg-active);
+    border: 1px solid var(--color-primary-border);
+    border-radius: 12px;
+    padding: 12px 14px;
+    margin-bottom: 18px;
+  }
+
+  .welcome strong {
+    display: block;
+    margin-bottom: 2px;
+  }
+
+  h1 {
+    font-size: 22px;
+    margin-bottom: 10px;
+  }
+
+  h2 {
+    font-size: 16px;
+  }
+
+  .facts {
     display: grid;
     grid-template-columns: auto 1fr;
-    gap: 4px 16px;
-    font-size: 15px;
+    gap: 4px 12px;
+    font-size: 14px;
   }
 
   dt {
@@ -216,73 +237,94 @@
     overflow-wrap: anywhere;
   }
 
-  .section {
-    margin-top: 24px;
+  .help {
+    font-size: 12px;
+    font-weight: 400;
+    color: var(--color-text-secondary);
+    margin: 8px 0 18px;
   }
 
-  form {
+  label .help {
+    margin: 0;
+  }
+
+  .card {
     display: flex;
     flex-direction: column;
     gap: 12px;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    padding: 16px;
+    margin-bottom: 14px;
   }
 
-  form.section {
-    gap: 6px;
-  }
-
-  label,
-  .label {
+  label {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    font-size: 15px;
-    font-weight: 500;
-  }
-
-  .label {
-    margin-bottom: 6px;
-  }
-
-  .inline {
-    display: flex;
-    gap: 8px;
-  }
-
-  .inline input {
-    flex: 1;
-    min-width: 0;
+    gap: 5px;
+    font-size: 13px;
+    font-weight: 600;
   }
 
   .toggle {
     flex-direction: row;
     align-items: center;
     gap: 10px;
+    font-size: 15px;
+    font-weight: 500;
     min-height: 44px;
   }
 
   .toggle input {
     width: 20px;
     height: 20px;
+    padding: 0;
+    accent-color: var(--color-primary);
   }
 
-  input:not([type='checkbox']) {
+  .card .help {
+    margin: 0;
+  }
+
+  input {
     font-size: 16px; /* 16px stops iOS Safari zooming on focus */
-    min-height: 44px;
-    padding: 0 12px;
+    padding: 11px;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);
     background: var(--color-surface);
   }
 
-  summary {
-    min-height: 44px;
-    padding: 10px 0;
+  button {
+    min-height: 46px;
     font-size: 15px;
-    font-weight: 500;
-    cursor: pointer;
+    font-weight: 600;
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    border: none;
+    border-radius: var(--radius);
   }
 
-  .sign-out {
-    margin-top: 24px;
+  button:disabled {
+    opacity: 0.55;
+  }
+
+  .ok,
+  .error {
+    font-size: 14px;
+    border-radius: var(--radius);
+    padding: 9px 12px;
+  }
+
+  .ok {
+    color: var(--color-success);
+    background: var(--color-success-bg);
+    border: 1px solid var(--color-success-border);
+  }
+
+  .error {
+    color: var(--color-danger);
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
   }
 </style>

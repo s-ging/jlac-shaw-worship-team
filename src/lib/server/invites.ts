@@ -1,4 +1,5 @@
 import { format, parseISO } from 'date-fns'
+import { DISPLAY_TIMEZONE } from '$lib/config'
 import { extractLineup } from '$lib/lineup'
 import { lineupNames, matchUser } from '$lib/parts'
 import type { RsvpRecord, RsvpStatus, UserRecord } from '$lib/types'
@@ -17,7 +18,8 @@ type Env = App.Platform['env']
  * GOOGLE_INVITE_CALENDAR_ID with everyone on the lineup as a guest. Guests
  * can't see each other's emails either; the app shows who's coming.
  *
- * Google emails people only when a leader presses the button, never on save.
+ * Saving a lineup invites whoever it adds and uninvites whoever it drops. A save
+ * that changes no one emails no one.
  *
  * Answers go both ways. The app's own record stays the one it shows. `invite:{date}`
  * in NOTIFY_KV remembers the last answer seen in Google per person, so only a
@@ -129,6 +131,20 @@ export async function sendInvites(
   }
   await putSeen(env, date, statuses(attendees))
   return { ...state, sent: true, add: [], remove: [] }
+}
+
+export const isPast = (date: string) => date < new Intl.DateTimeFormat('en-CA', { timeZone: DISPLAY_TIMEZONE }).format(new Date())
+
+/** Never throws: the lineup is already saved, and the week shows leaders anyone still not invited. */
+export async function inviteAfterSave(env: Env, date: string, service: CalendarEvent, users: UserRecord[], origin: string): Promise<void> {
+  if (!env.GOOGLE_INVITE_CALENDAR_ID || isPast(date)) return
+  try {
+    const link = `${origin}/${date}`
+    // Once more if someone answered in between.
+    if (!(await sendInvites(env, date, service, users, link))) await sendInvites(env, date, service, users, link)
+  } catch (err) {
+    console.error('Could not send Google Calendar invites', date, err)
+  }
 }
 
 /**

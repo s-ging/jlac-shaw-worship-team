@@ -1,8 +1,7 @@
 import { error, json, type RequestEvent } from '@sveltejs/kit'
-import { DISPLAY_TIMEZONE } from '$lib/config'
 import { requireRole } from '$lib/server/auth'
 import { getEvent } from '$lib/server/google'
-import { inviteState, sendInvites } from '$lib/server/invites'
+import { inviteState, isPast, sendInvites } from '$lib/server/invites'
 import { listUsers } from '$lib/server/kv'
 import { appendLog } from '$lib/server/log'
 import { requireEnv } from '$lib/server/platform'
@@ -23,13 +22,11 @@ export const GET: RequestHandler = async (event) => {
   return json(await inviteState(env, date, service, users))
 }
 
-/** Sends or updates the invites. Google emails the guests. */
+/** Catches invites up when saving in the app didn't: a week filled in before invites were on, or edited in Google Calendar. */
 export const POST: RequestHandler = async (event) => {
   const { user, env, service, users, date } = await load(event)
   if (!env.GOOGLE_INVITE_CALENDAR_ID) throw error(503, 'Google Calendar invites are not set up yet')
-  if (date < new Intl.DateTimeFormat('en-CA', { timeZone: DISPLAY_TIMEZONE }).format(new Date())) {
-    throw error(400, 'That Sunday has passed')
-  }
+  if (isPast(date)) throw error(400, 'That Sunday has passed')
 
   const state = await sendInvites(env, date, service, users, `${event.url.origin}/${date}`)
   if (!state) throw error(409, 'The invites changed while you were sending. Try again.')

@@ -13,7 +13,7 @@ editing and a changelog.
 | Level | Can |
 |---|---|
 | Member | See the schedule, RSVP for themselves |
-| Admin (song leader) | Also edit weeks and themes, send invites, RSVP for others, read the changelog (`/log`) |
+| Admin (song leader) | Also edit weeks and themes, RSVP for others, read the changelog (`/log`) |
 | Superadmin | Also add people, change access, reset passwords (`/admin`) |
 
 ## Runbook
@@ -129,7 +129,7 @@ to the person saving.
 they read the same there. Notes sit under a "Notes" heading at the end of the
 Sunday event. The Devotion Leader is the name after "c/o" on the "Devotion Time:"
 line. The month theme is a month-long event (`"Alay Na Papuri"`) and the year theme
-a year-long one (`2027 Theme: "Rooted"`). The app renames or adds theme events but
+a year-long one (`2027 Theme: "Rooted"`), edited in **Admin → Year theme**. The app renames or adds theme events but
 never deletes one: do that in Google Calendar.
 
 **Google Calendar invites.** Off until the `GOOGLE_INVITE_CALENDAR_ID` secret is set:
@@ -140,9 +140,10 @@ npx wrangler pages secret put GOOGLE_INVITE_CALENDAR_ID --project-name=jlac-shaw
 
 Enter `primary` for the church account's own calendar, after checking it isn't
 shared publicly. Never use the team calendar: it's public, and guests' emails would
-be on it. A leader presses **Invite** on a week and Google emails everyone on the
-lineup who has an account. Saving a lineup never emails invites; the button says
-when they're out of date. Yes, Maybe and No in Google Calendar show in the app the
+be on it. Saving a coming Sunday's lineup invites whoever it adds and uninvites whoever
+it drops; Google emails them. A save that changes no one emails no one. Weeks filled in
+before this was on, or edited straight in Google Calendar, show leaders who isn't
+invited yet, with a button to catch up. Yes, Maybe and No in Google Calendar show in the app the
 next time anyone opens that week.
 
 **Install on a phone.** The app is a PWA: open it in the phone's browser, then

@@ -1,12 +1,27 @@
 <script lang="ts">
+  import { goto, invalidateAll } from '$app/navigation'
   import { page } from '$app/state'
   import '../lib/styles/global.css'
   import { onMount } from 'svelte'
   import { bell, refreshBell } from '$lib/bell.svelte'
-  import BottomNav from '$lib/components/BottomNav.svelte'
-  import Icon from '$lib/components/Icon.svelte'
 
   let { children, data } = $props()
+
+  let signingOut = $state(false)
+
+  async function signOut() {
+    signingOut = true
+    try {
+      await fetch('/api/auth/logout', { method: 'POST' })
+      // The service worker keeps signed-in pages for offline use; they're not the next person's.
+      if ('caches' in window) await caches.delete('pages').catch(() => {})
+      bell.unread = 0
+      await invalidateAll()
+      await goto('/')
+    } finally {
+      signingOut = false
+    }
+  }
 
   // The badge is checked when the app opens and when it comes back to the foreground.
   onMount(() => {
@@ -18,30 +33,34 @@
     return () => document.removeEventListener('visibilitychange', check)
   })
 
-  // Until they've chosen a password there is nowhere else to go.
-  const showNav = $derived(Boolean(data.user && !data.user.mustChangePassword))
-  // Signing in from a shared week comes back to that week.
-  const signInHref = $derived(page.params.week ? `/login?next=${page.params.week}` : '/login')
+  const displayName = $derived(data.user?.nickname || data.user?.name?.split(' ')[0] || '')
 </script>
 
 <svelte:head>
   <meta name="google-site-verification" content="8hpVksQEhGH5FGCx-03VCdN9Upt_OKcLn4cowsuoT4I" />
 </svelte:head>
 
-<div class="layout" class:has-nav={showNav}>
+<div class="layout">
   <header class="app-header">
-    <a href="/" class="app-title">Praise Team Scheduler</a>
+    <a href="/" class="app-title">📅 Praise Team Scheduler</a>
 
     {#if data.user}
       <div class="account">
-        {#if showNav}<BottomNav />{/if}
-        <a class="bell" href="/notifications" aria-label={bell.unread ? `Notifications, ${bell.unread} new` : 'Notifications'}>
-          <Icon name="bell" />
+        <a
+          class="nav-link bell"
+          href="/notifications"
+          aria-label={bell.unread ? `Notifications, ${bell.unread} new` : 'Notifications'}
+        >
+          <span aria-hidden="true">🔔</span>
           {#if bell.unread}<span class="badge" aria-hidden="true">{bell.unread > 9 ? '9+' : bell.unread}</span>{/if}
         </a>
+        <span class="greeting">{displayName}</span>
+        <button class="link-btn" onclick={signOut} disabled={signingOut}>
+          {signingOut ? '…' : 'Sign out'}
+        </button>
       </div>
     {:else if page.url.pathname !== '/login'}
-      <a class="signin" href={signInHref}>Sign in</a>
+      <a class="signin-btn" href={page.params.week ? `/login?next=${page.params.week}` : '/login'}>Sign in</a>
     {/if}
   </header>
 
@@ -51,6 +70,7 @@
 
   <footer class="app-footer">
     <a href="/privacy">Privacy</a>
+    <span aria-hidden="true">·</span>
     <a href="/terms">Terms</a>
   </footer>
 </div>
@@ -63,69 +83,101 @@
     font-family: var(--font-family);
   }
 
+  /* So the last row and the footer are never behind the fixed nav. */
+  .layout:has(:global(.bottom-nav)) {
+    padding-bottom: var(--nav-height);
+  }
+
   .app-header {
     display: flex;
+    flex-wrap: wrap;
     justify-content: space-between;
     align-items: center;
     gap: 12px;
-    min-height: 56px;
-    padding: 0 8px 0 16px;
+    padding: 16px 20px;
     background: var(--color-surface);
     border-bottom: 1px solid var(--color-border);
+    flex-shrink: 0;
   }
 
   .app-title {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    font-size: 15px;
+    font-size: 18px;
     font-weight: 600;
     color: var(--color-text);
     text-decoration: none;
   }
 
+  .app-title:hover {
+    text-decoration: underline;
+  }
+
   .account {
     display: flex;
     align-items: center;
-    gap: 4px;
+    gap: 10px;
+    font-size: 14px;
+  }
+
+  .nav-link {
+    color: var(--color-primary);
+    font-weight: 600;
+    text-decoration: none;
+    padding: 6px 2px;
   }
 
   .bell {
     position: relative;
-    display: grid;
-    place-items: center;
-    width: 44px;
-    height: 44px;
-    color: var(--color-text-secondary);
-  }
-
-  .bell:hover {
-    color: var(--color-text);
+    display: inline-flex;
+    align-items: center;
+    justify-content: center;
+    min-width: 36px;
+    min-height: 36px;
+    font-size: 17px;
   }
 
   .badge {
     position: absolute;
-    top: 3px;
-    right: 1px;
+    top: 0;
+    right: -2px;
     min-width: 18px;
+    height: 18px;
     padding: 0 5px;
     border-radius: 9px;
-    font-size: 13px;
-    font-weight: 600;
+    font-size: 11px;
+    font-weight: 700;
     line-height: 18px;
     text-align: center;
     color: #ffffff;
     background: var(--color-badge);
   }
 
-  .signin {
-    display: inline-flex;
-    align-items: center;
-    min-height: 44px;
-    padding: 0 8px;
-    font-size: 15px;
+  .greeting {
     font-weight: 600;
-    color: var(--color-primary);
+    color: var(--color-text);
+  }
+
+  .link-btn {
+    background: none;
+    border: none;
+    padding: 6px 2px;
+    font-size: 14px;
+    color: var(--color-text-secondary);
+    cursor: pointer;
+    text-decoration: underline;
+  }
+
+  .link-btn:disabled {
+    opacity: 0.5;
+    cursor: default;
+  }
+
+  .signin-btn {
+    font-size: 14px;
+    font-weight: 600;
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    padding: 8px 14px;
+    border-radius: 8px;
     text-decoration: none;
   }
 
@@ -136,7 +188,7 @@
   .app-footer {
     display: flex;
     justify-content: center;
-    gap: 24px;
+    gap: 8px;
     padding: 16px;
     font-size: 13px;
     color: var(--color-text-secondary);
@@ -144,12 +196,5 @@
 
   .app-footer a {
     color: inherit;
-  }
-
-  /* Room for BottomNav (53px), which is fixed on phones. */
-  @media (max-width: 640px) {
-    .has-nav {
-      padding-bottom: 53px;
-    }
   }
 </style>

@@ -1,50 +1,57 @@
-<!-- The month's Sundays, the week's heading and details, then its lineup, at the sizes they load in at. -->
-<div role="status" aria-label="Loading the schedule">
-  <div class="weeks">
-    {#each { length: 4 } as _, i (i)}<div class="block"></div>{/each}
-  </div>
-  <div class="block heading"></div>
-  <div class="block line"></div>
-  <div class="block line"></div>
-  <div class="rows">
-    {#each { length: 7 } as _, i (i)}<div class="block line"></div>{/each}
-  </div>
+<div class="container">
+  <div class="skeleton-header"></div>
+  <div class="skeleton-row"></div>
+  <div class="skeleton-row"></div>
+  <div class="skeleton-row"></div>
+  <div class="skeleton-row"></div>
+  <div class="skeleton-divider"></div>
+  <div class="skeleton-text"></div>
+  <div class="skeleton-text"></div>
+  <div class="skeleton-divider"></div>
+  <div class="skeleton-row" style="height: 40px;"></div>
+  <div class="skeleton-row" style="height: 40px;"></div>
+  <div class="skeleton-row" style="height: 40px;"></div>
 </div>
 
 <style>
-  .block {
-    background: var(--color-border-soft);
+  .container {
+    max-width: 100%;
+    padding: 16px 12px 24px;
+  }
+
+  .skeleton-header {
+    height: 40px;
+    background: var(--color-border);
     border-radius: var(--radius);
+    margin-bottom: 16px;
+    animation: pulse 1.5s ease-in-out infinite;
   }
 
-  .weeks {
-    display: grid;
-    grid-template-columns: repeat(4, 1fr);
-    gap: 4px;
-    margin-bottom: 24px;
+  .skeleton-row {
+    height: 50px;
+    background: var(--color-border);
+    border-radius: var(--radius);
+    margin-bottom: 8px;
+    animation: pulse 1.5s ease-in-out infinite;
   }
 
-  .weeks .block {
-    height: 56px;
+  .skeleton-divider {
+    height: 2px;
+    background: var(--color-border);
+    margin: 16px 0;
+    animation: pulse 1.5s ease-in-out infinite;
   }
 
-  .heading {
-    width: 60%;
-    height: 24px;
-    margin: 10px 0 18px;
+  .skeleton-text {
+    height: 20px;
+    background: var(--color-border);
+    border-radius: 4px;
+    margin-bottom: 6px;
+    animation: pulse 1.5s ease-in-out infinite;
   }
 
-  .line {
-    width: 75%;
-    height: 14px;
-    margin-bottom: 10px;
-  }
-
-  .rows {
-    margin-top: 34px;
-  }
-
-  .rows .line {
-    margin-bottom: 22px;
+  @keyframes pulse {
+    0%, 100% { opacity: 1; }
+    50% { opacity: 0.5; }
   }
 </style>

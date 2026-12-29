@@ -30,3 +30,7 @@ export function getRoleLabel(slot: string): string {
   
   return slot
 }
+
+export function getStatusIcon(confirmed: boolean): string {
+  return confirmed ? '✅' : '➖'
+}

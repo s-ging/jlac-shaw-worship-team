@@ -9,7 +9,7 @@
 <div class="page">
   <a class="back" href="/admin">← People</a>
   <h1>Data</h1>
-  <p class="hint">Edits here skip the checks on the People page.</p>
+  <p class="hint">The raw records behind the app. Edits here skip the People page's checks, so prefer that for day-to-day changes.</p>
 
   <ul class="tables">
     {#each data.namespaces as table (table.ns)}
@@ -18,7 +18,7 @@
         <a class="card" href="/admin/data/{table.ns}">
           <span class="who">
             <span class="name">{info.label}</span>
-            <code class="sub">{info.hint}</code>
+            <span class="sub"><code>{table.ns}</code> · {info.hint}</span>
           </span>
           <span class="count">{table.count}{table.more ? '+' : ''}</span>
         </a>
@@ -28,13 +28,23 @@
 </div>
 
 <style>
+  .page {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 20px 16px 48px;
+  }
+
   .back {
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    font-size: 15px;
+    font-size: 14px;
     color: var(--color-primary);
     text-decoration: none;
+  }
+
+  h1 {
+    font-size: 22px;
   }
 
   .hint {
@@ -47,6 +57,7 @@
     list-style: none;
     display: flex;
     flex-direction: column;
+    gap: 8px;
   }
 
   .card {
@@ -54,8 +65,10 @@
     align-items: center;
     gap: 10px;
     min-height: 60px;
-    border-bottom: 1px solid var(--color-border-soft);
-    padding: 8px 0;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    padding: 12px 14px;
     color: inherit;
     text-decoration: none;
   }

@@ -1,24 +1,21 @@
 <script lang="ts">
-  import { editorSlots, extractLineup, labelKey, labelText, missingParts, PRESET_SLOTS, type Requirement, type Lineup, type LineupSection, type LineupSlot } from '$lib/lineup'
-  import { calendarName, joinNames, lineupNames, matchByNames, nameKey, matchUser, PARTS, slotParts, splitNames, userParts } from '$lib/parts'
+  import { editorSlots, extractLineup, labelKey, missingParts, PRESET_SLOTS, type Requirement, type Lineup, type LineupSection, type LineupSlot } from '$lib/lineup'
+  import { calendarName, joinNames, lineupNames, matchByNames, matchUser, nameKey, PARTS, slotParts, splitNames, userParts } from '$lib/parts'
   import type { PublicUser, RsvpPerson, RsvpRecord, RsvpStatus } from '$lib/types'
   import { extractDevotion, extractInfo, isPlaylistUrl, NOTES_LIMIT, type WeekInfo } from '$lib/week-info'
-  import Answer from './Answer.svelte'
-  import AssignmentRow from './AssignmentRow.svelte'
   import SecondNav from './SecondNav.svelte'
 
   /**
-   * The week's lineup, read from the service event's description. `start()`
-   * turns the same rows into dropdowns in place, with the week's outfit,
-   * playlist, Devotion Leader and notes around them; saving writes back to Calendar. Labels keep their
-   * calendar emoji in the data and lose it on screen (`labelText`).
+   * The week's lineup, read from the service event's description. For editors
+   * the same rows turn into dropdowns in place, with the week's theme and
+   * playlist above them (the page hides WeekDetails meanwhile, so they take its
+   * place); saving writes back to Calendar.
    * Each name carries its person's RSVP when they have answered.
    */
   let {
     eventId,
     description,
     summary,
-    showAnswers = false,
     rsvps,
     people,
     onSaved,
@@ -28,8 +25,6 @@
     description: string
     /** The event's title, which holds the week's theme. */
     summary: string
-    /** Signed in, so an empty mark means "no answer yet" rather than "we can't tell you". */
-    showAnswers?: boolean
     rsvps: Record<string, RsvpRecord>
     people: Record<string, RsvpPerson>
     onSaved: () => void | Promise<void>
@@ -38,10 +33,10 @@
   } = $props()
 
   const SECTIONS: { key: LineupSection | 'media'; title: string; addLabel: string }[] = [
-    { key: 'vocalists', title: 'Vocalists', addLabel: 'Add vocal part' },
-    { key: 'instrumentalists', title: 'Instrumentalists', addLabel: 'Add instrument' },
-    { key: 'dancers', title: 'Dancers', addLabel: 'Add dancer' },
-    { key: 'media', title: 'Media', addLabel: 'Add media team' }
+    { key: 'vocalists', title: '🎤 Vocalists', addLabel: 'Add vocal part' },
+    { key: 'instrumentalists', title: '🎸 Instrumentalists', addLabel: 'Add instrument' },
+    { key: 'dancers', title: '💃 Dancers', addLabel: 'Add dancer' },
+    { key: 'media', title: '📹 Media', addLabel: 'Add media team' }
   ]
 
   /** The emoji a new part can carry. Always one of these, so every label starts with one. */
@@ -49,6 +44,12 @@
     vocalists: ['4️⃣', '5️⃣', '6️⃣', '7️⃣', '🎤', '🎵'],
     instrumentalists: ['🎹', '🎸', '🥁', '🎺', '🎷', '🎻', '🪕', '🪘', '🎵'],
     dancers: ['💃', '🕺', '🩰']
+  }
+
+  const STATUS_ICON: Record<RsvpStatus, { icon: string; text: string }> = {
+    yes: { icon: '✅', text: 'Confirmed' },
+    maybe: { icon: '🤔', text: 'Maybe' },
+    no: { icon: '❌', text: "Can't make it" }
   }
 
   // Special dropdown values; real options are team members' emails.
@@ -372,9 +373,15 @@
   {/if}
 {/snippet}
 
+{#snippet book()}<span class="book" role="img" title="Devotion Leader" aria-label="Devotion Leader">📖</span>{/snippet}
+
 {#snippet status(name: string)}
-  {@const answer = statusOf(name)}
-  {#if answer || showAnswers}<Answer status={answer} />{/if}
+  {@const s = name.trim() ? statusOf(name) : null}
+  {#if s}
+    <span class="status" title={STATUS_ICON[s].text} aria-label={STATUS_ICON[s].text}>{STATUS_ICON[s].icon}</span>
+  {:else}
+    <span class="status none" title="No response yet" aria-label="No response yet"></span>
+  {/if}
 {/snippet}
 
 <form
@@ -388,11 +395,11 @@
   {#if editing}
     <section class="info">
       <label class="field">
-        <span class="field-label">What to wear</span>
-        <input class="field-input" bind:value={theme} maxlength="120" autocomplete="off" disabled={saving} />
+        <span class="field-label">Theme</span>
+        <input class="field-input" bind:value={theme} placeholder="No theme set" maxlength="120" autocomplete="off" disabled={saving} />
       </label>
       <label class="field">
-        <span class="field-label">YouTube playlist</span>
+        <span class="field-label">🎵 YouTube playlist</span>
         <input
           class="field-input"
           class:invalid={!playlistOk}
@@ -409,25 +416,28 @@
         {/if}
       </label>
     </section>
-  {/if}
-
-  {#if !editing && shown.length === 0 && mediaNames.length === 0}
-    <p class="empty">Lineup not set yet</p>
+    <hr class="divider" />
   {/if}
 
   {#each SECTIONS as section (section.key)}
-    {#if editing || (section.key === 'media' ? mediaNames.length > 0 : shown.some((s) => s.section === section.key))}
-    <section class="group" aria-label={section.title}>
+    <section class="group">
+      <h3 class="group-title">{section.title}</h3>
 
       {#if section.key === 'media'}
         {#if !editing}
           {#each mediaNames as name, i (i)}
-            <AssignmentRow role="Media" {name} devotion={devotionRow === shown.length + i}>{@render status(name)}</AssignmentRow>
+            <div class="row">
+              {@render status(name)}
+              <span class="part"><span class="role">📹 Media</span>{#if devotionRow === shown.length + i}{@render book()}{/if}</span>
+              <span class="name">{name}</span>
+            </div>
+          {:else}
+            <p class="empty">No media assigned</p>
           {/each}
         {:else}
           {#each mediaRows as pick, i (i)}
             <div class="row" class:missing={i === 0 && needs.has('media')}>
-              <label class="role" for="media-{i}">Media</label>
+              <label class="role" for="media-{i}">📹 Media</label>
               {@render picker(pick, `media-${i}`, mediaGroupsFor(pick), () => (mediaTouched = true))}
             </div>
           {/each}
@@ -435,7 +445,13 @@
         {/if}
       {:else if !editing}
         {#each shown.filter((s) => s.section === section.key) as slot, i (i)}
-          <AssignmentRow role={labelText(slot.label)} name={slot.name} devotion={shown.indexOf(slot) === devotionRow}>{@render status(slot.name)}</AssignmentRow>
+          <div class="row">
+            {@render status(slot.name)}
+            <span class="part"><span class="role">{slot.label}</span>{#if shown.indexOf(slot) === devotionRow}{@render book()}{/if}</span>
+            <span class="name">{slot.name}</span>
+          </div>
+        {:else}
+          <p class="empty">{section.key === 'dancers' ? 'No dancers this week' : 'Nobody assigned yet'}</p>
         {/each}
       {:else}
         {#each rows as row, i (i)}
@@ -458,7 +474,7 @@
                   />
                 </span>
               {:else}
-                <label class="role" for="slot-{i}">{labelText(row.label)}</label>
+                <label class="role" for="slot-{i}">{row.label}</label>
               {/if}
               {@render picker(row, `slot-${i}`, groupsFor(row))}
             </div>
@@ -488,25 +504,25 @@
         {/if}
       {/if}
     </section>
-    {/if}
   {/each}
 
   {#if editing}
-    <section class="info">
-      <label class="field">
-        <span class="field-label">Devotion Leader</span>
-        <select class="pick" class:blank={!devotion} bind:value={devotion} disabled={saving}>
-          <option value="">Not set</option>
+    <section class="group">
+      <h3 class="group-title">📖 Devotion</h3>
+      <div class="row">
+        <label class="role" for="devotion">📖 Devotion Leader</label>
+        <select id="devotion" class="pick" class:blank={!devotion} bind:value={devotion} disabled={saving}>
+          <option value="">Empty</option>
           {#each devotionChoices as name (name)}
             <option value={name}>{name}</option>
           {/each}
         </select>
-      </label>
-      <label class="field">
-        <span class="field-label">Notes</span>
-        <textarea class="field-input" bind:value={notes} rows="4" maxlength={Math.max(NOTES_LIMIT, originalInfo.notes.length)} aria-describedby="notes-hint" disabled={saving}></textarea>
-        <span class="field-hint quiet" id="notes-hint">Anyone can read these in Google Calendar</span>
-      </label>
+      </div>
+    </section>
+    <section class="group">
+      <h3 class="group-title" id="notes-title">📝 Notes</h3>
+      <textarea class="field-input notes" bind:value={notes} rows="4" maxlength={Math.max(NOTES_LIMIT, originalInfo.notes.length)} placeholder="No notes" aria-labelledby="notes-title" aria-describedby="notes-hint" disabled={saving}></textarea>
+      <span class="notes-hint" id="notes-hint">Anyone can read these in Google Calendar</span>
     </section>
   {/if}
 
@@ -515,23 +531,27 @@
   {/if}
 
   {#if editing}
-      <SecondNav label="Save week" sticky>
-        <div class="actions">
-          {#if missing.length > 0}
-            <p class="needed">Still needed: {missing.map((m) => m.text).join(', ')}</p>
-          {:else if !playlistOk}
-            <p class="needed">The playlist needs to be a YouTube link</p>
-          {/if}
-          <button type="button" class="btn" onclick={() => (editing = false)} disabled={saving}>Cancel</button>
-          <button type="submit" class="btn primary" disabled={saving || missing.length > 0 || !playlistOk}>{saving ? 'Saving…' : 'Save to calendar'}</button>
-        </div>
-      </SecondNav>
+    <SecondNav label="Save week" sticky>
+      <div class="actions">
+        {#if missing.length > 0}
+          <p class="needed">Still needed: {missing.map((m) => m.text).join(', ')}</p>
+        {:else if !playlistOk}
+          <p class="needed">The playlist needs to be a YouTube link</p>
+        {/if}
+        <button type="button" class="cancel" onclick={() => (editing = false)} disabled={saving}>Cancel</button>
+        <button type="submit" class="save" disabled={saving || missing.length > 0 || !playlistOk}>{saving ? 'Saving…' : 'Save to calendar'}</button>
+      </div>
+    </SecondNav>
   {/if}
 </form>
 
 <style>
+  .lineup {
+    margin-bottom: 20px;
+  }
+
   .group {
-    margin-bottom: 16px;
+    margin-bottom: 20px;
   }
 
   /* ---- Edit mode: theme and playlist, where WeekDetails shows them ---- */
@@ -540,7 +560,7 @@
     display: flex;
     flex-direction: column;
     gap: 12px;
-    padding: 12px 0 24px;
+    padding: 12px 0;
   }
 
   .field {
@@ -550,7 +570,7 @@
   }
 
   .field-label {
-    font-size: 15px;
+    font-size: 14px;
     font-weight: 500;
     color: var(--color-text-secondary);
   }
@@ -561,10 +581,9 @@
     /* 16px stops iOS Safari zooming on focus */
     font: 16px/1.2 var(--font-family);
     color: var(--color-text);
-    min-height: 44px;
-    padding: 0 12px;
+    padding: 9px 10px;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
+    border-radius: 6px;
     background: var(--color-surface);
   }
 
@@ -583,52 +602,119 @@
     background-color: var(--color-warning-bg);
   }
 
-  textarea.field-input {
-    padding: 10px 12px;
-    line-height: 1.4;
-    resize: vertical;
-  }
-
   .field-hint {
     font-size: 13px;
     color: var(--color-warning);
   }
 
-  .field-hint.quiet {
-    color: var(--color-text-secondary);
+  .divider {
+    border: none;
+    border-top: 2px solid var(--color-border);
+    margin: 12px 0 20px;
+    opacity: 0.5;
+  }
+
+  .group-title {
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text);
+    margin-bottom: 4px;
+    padding-bottom: 6px;
+    border-bottom: 1px solid var(--color-border);
   }
 
   .row {
     display: grid;
-    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+    grid-template-columns: 28px minmax(0, 1fr) minmax(0, 1fr);
     align-items: center;
     gap: 8px;
-    min-height: 48px;
-    font-size: 15px;
+    min-height: 40px;
+    padding: 2px 4px;
+    border-bottom: 1px solid var(--color-border-soft);
+    font-size: 14px;
+  }
+
+  /* Editing is about who's assigned, not who's coming: no RSVP column. */
+  .editing .row {
+    grid-template-columns: minmax(0, 1fr) minmax(0, 1.2fr);
+  }
+
+  .row:last-of-type {
+    border-bottom: none;
+  }
+
+  .status {
+    text-align: center;
+    font-size: 14px;
+  }
+
+  /* No answer yet: a quiet dash, not an emoji competing with the ticks. */
+  .status.none::before {
+    content: '';
+    display: inline-block;
+    width: 10px;
+    height: 2px;
+    border-radius: 1px;
+    background: var(--color-border);
+    vertical-align: middle;
   }
 
   .role {
     color: var(--color-text-secondary);
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+  }
+
+  .name {
+    font-weight: 600;
+    text-align: right;
+  }
+
+  /* A long part name shortens; the 📖 after it never does. */
+  .part {
+    display: flex;
+    gap: 6px;
+    min-width: 0;
+  }
+
+  .notes {
+    display: block;
+    margin-top: 8px;
+    line-height: 1.4;
+    resize: vertical;
+  }
+
+  .notes-hint {
+    display: block;
+    margin-top: 4px;
+    font-size: 13px;
+    color: var(--color-text-secondary);
   }
 
   .empty {
-    font-size: 15px;
-    color: var(--color-text-secondary);
+    font-size: 14px;
+    color: var(--color-text-muted);
+    font-style: italic;
+    padding: 10px 4px;
   }
 
   /* ---- Edit mode: same rows, the name becomes a dropdown ---- */
 
   .pick {
-    min-height: 44px;
     justify-self: end;
     width: 100%;
     min-width: 0;
     /* 16px stops iOS Safari zooming on focus */
     font: 600 16px/1.2 var(--font-family);
     color: var(--color-text);
+    text-align: right;
+    text-align-last: right;
     padding: 7px 26px 7px 10px;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
+    border-radius: 6px;
     background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
     appearance: none;
   }
@@ -663,7 +749,7 @@
     height: 28px;
     background: none;
     border: none;
-    font-size: 16px;
+    font-size: 18px;
     line-height: 1;
     color: var(--color-text-secondary);
   }
@@ -682,7 +768,7 @@
     text-align: center;
     text-align-last: center;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
+    border-radius: 6px;
     background: var(--color-surface);
     appearance: none;
   }
@@ -693,17 +779,17 @@
     font: 16px var(--font-family);
     padding: 7px 10px;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
+    border-radius: 6px;
     background: var(--color-surface);
     color: var(--color-text);
   }
+
 
   .add {
     display: block;
     background: none;
     border: none;
-    min-height: 44px;
-    padding: 0;
+    padding: 10px 4px 2px;
     font: 500 13px var(--font-family);
     color: var(--color-primary);
     cursor: pointer;
@@ -711,6 +797,28 @@
 
   select.add {
     appearance: none;
+  }
+
+
+
+
+
+
+  .error {
+    font-size: 14px;
+    color: var(--color-danger);
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    border-radius: var(--radius);
+    padding: 10px 12px;
+    margin: 0 0 12px;
+  }
+
+  .actions button {
+    min-height: 44px;
+    font-size: 15px;
+    font-weight: 600;
+    border-radius: var(--radius);
   }
 
   .actions {
@@ -738,6 +846,18 @@
   .row.missing .pick {
     border-color: var(--color-warning-border);
     background-color: var(--color-warning-bg);
+  }
+
+  .cancel {
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    color: var(--color-text);
+  }
+
+  .save {
+    background: var(--color-primary);
+    border: none;
+    color: var(--color-on-primary);
   }
 
   button:disabled {

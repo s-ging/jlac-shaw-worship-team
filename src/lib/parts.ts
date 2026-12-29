@@ -34,6 +34,13 @@ export const PARTS: Part[] = [
   { key: 'dancer', label: 'Dancer', group: 'dance', aliases: ['dancer', 'dancers', 'dance', 'dancing'] }
 ]
 
+/** The form's groups, in the team's order. Media comes after these, as its own flag. */
+export const PART_GROUPS: { key: PartGroup; label: string }[] = [
+  { key: 'vocals', label: 'Vocalist' },
+  { key: 'instruments', label: 'Instrumentalist' },
+  { key: 'dance', label: 'Dancer' }
+]
+
 const normalize = (s: string) => s.toLowerCase().replace(/[^a-z]/g, '')
 
 /** The part an instrument string means, or null. "lead" is lead guitar; "lead vocal" is lead vocal. */

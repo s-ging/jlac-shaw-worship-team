@@ -1,5 +1,4 @@
 <script lang="ts">
-  import { format, parseISO } from 'date-fns'
   import { DISPLAY_TIMEZONE } from '$lib/config'
   import type { LogEntry } from '$lib/types'
 
@@ -17,19 +16,6 @@
     minute: '2-digit'
   })
 
-  /**
-   * Stored summaries carry ISO dates, whole links, and "Theme" for the event
-   * title, which the app calls what to wear. Reworded here so old entries read
-   * the same as new ones.
-   */
-  const readable = (summary: string) =>
-    summary
-      .replace(/\b(\d{4})-(\d{2})-(\d{2})\b/g, (iso) => format(parseISO(iso), 'EEE, MMM d'))
-      .replace(/https?:\/\/[^\s;]+/g, 'a YouTube link')
-      .replace(/([:;] )Theme /g, '$1What to wear ')
-      .replace(/ \(empty\) → (?!\(empty\))/g, ' set to ')
-      .replace(/ → \(empty\)/g, ' cleared')
-
   /** Entries arrive newest first; group consecutive ones by day. */
   const days = $derived.by(() => {
     const groups: { day: string; entries: LogEntry[] }[] = []
@@ -43,12 +29,12 @@
   })
 </script>
 
-<svelte:head><title>Log · Praise Team Scheduler</title></svelte:head>
+<svelte:head><title>Changelog · Praise Team Scheduler</title></svelte:head>
 
 <div class="page">
-  <h1 class:sr-only={data.user?.roles.isSuperAdmin}>Log</h1>
+  <h1>Changelog</h1>
   {#if days.length === 0}
-    <p class="empty">Nothing has changed yet</p>
+    <p class="empty">Nothing has changed yet.</p>
   {/if}
 
   {#each days as group (group.day)}
@@ -58,7 +44,7 @@
         {#each group.entries as entry (entry.id)}
           <li>
             <span class="time">{timeFormat.format(new Date(entry.at))}</span>
-            <span class="text"><strong>{entry.actorName}</strong> {readable(entry.summary)}</span>
+            <span class="text"><strong>{entry.actorName}</strong> {entry.summary}</span>
           </li>
         {/each}
       </ul>
@@ -67,38 +53,59 @@
 </div>
 
 <style>
-  .empty {
-    font-size: 15px;
-    color: var(--color-text-secondary);
+  .page {
+    max-width: 560px;
+    margin: 0 auto;
+    padding: 20px 16px 48px;
   }
 
-  section + section {
-    margin-top: 24px;
+  h1 {
+    font-size: 22px;
+  }
+
+  .hint,
+  .empty {
+    font-size: 13px;
+    color: var(--color-text-secondary);
+    margin: 4px 0 18px;
+  }
+
+  h2 {
+    font-size: 13px;
+    font-weight: 600;
+    text-transform: uppercase;
+    letter-spacing: 0.04em;
+    color: var(--color-text-secondary);
+    margin: 18px 0 6px;
   }
 
   ul {
     list-style: none;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
   }
 
   li {
     display: grid;
-    grid-template-columns: 72px 1fr;
+    grid-template-columns: 64px 1fr;
     gap: 8px;
-    padding: 6px 0;
-    font-size: 15px;
+    padding: 10px 12px;
+    font-size: 14px;
     line-height: 1.4;
+    border-bottom: 1px solid var(--color-border-soft);
+  }
+
+  li:last-child {
+    border-bottom: none;
   }
 
   .time {
     color: var(--color-text-secondary);
-    font-variant-numeric: tabular-nums;
+    font-size: 13px;
   }
 
   .text {
     overflow-wrap: anywhere;
-  }
-
-  strong {
-    font-weight: 600;
   }
 </style>

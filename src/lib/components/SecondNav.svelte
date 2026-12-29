@@ -21,33 +21,41 @@
     docked?: boolean
     sticky?: boolean
   } = $props()
+
+  // The page and its floating buttons make room for the bar, whatever its height.
+  let height = $state(0)
+  $effect(() => {
+    if (!docked || !height) return
+    const root = document.documentElement.style
+    root.setProperty('--dock-height', `${height}px`)
+    return () => root.removeProperty('--dock-height')
+  })
 </script>
 
-<div class="second-nav" class:docked class:sticky role="group" aria-label={label}>
+<div bind:offsetHeight={height} class="second-nav" class:docked class:sticky role="group" aria-label={label}>
   {@render children()}
 </div>
 
 <style>
   .second-nav.sticky {
     position: sticky;
-    bottom: 0;
+    bottom: var(--nav-height);
     z-index: 5;
     padding: 10px 0;
     background: var(--color-bg);
-    border-top: 1px solid var(--color-border);
   }
 
   @media (max-width: 640px) {
-    /* 53px is BottomNav's height: 8px of padding + 44px items + 1px border. */
     .second-nav.docked {
       position: fixed;
       left: 0;
       right: 0;
-      bottom: calc(53px + env(safe-area-inset-bottom, 0px));
+      bottom: var(--nav-height);
       z-index: 99;
-      padding: 8px 16px;
+      padding: 8px 12px;
       background: var(--color-surface);
       border-top: 1px solid var(--color-border);
+      box-shadow: 0 -4px 12px var(--color-shadow);
     }
   }
 </style>

@@ -22,7 +22,7 @@ export const NAMESPACE_INFO: Record<KvNamespaceName, NamespaceInfo> = {
   USERS_KV: { label: 'Users', hint: 'user:{email}', prefix: 'user:', readOnly: false },
   SESSIONS_KV: { label: 'Sessions', hint: 'session:{token}, expire on their own', prefix: 'session:', readOnly: false },
   RSVP_KV: { label: 'RSVPs', hint: 'rsvp:{date}:{email}', prefix: 'rsvp:', readOnly: false },
-  LOG_KV: { label: 'Log', hint: 'log:{time}:{id}, read-only', prefix: 'log:', readOnly: true },
+  LOG_KV: { label: 'Changelog', hint: 'log:{time}:{id}, read-only', prefix: 'log:', readOnly: true },
   NOTIFY_KV: {
     label: 'Notifications',
     hint: 'notify:{email}:{date}, week:{date}, invite:{date}, seen:{email}, sent:{email}:{day}; expire on their own',

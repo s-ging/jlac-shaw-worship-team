@@ -1,6 +1,6 @@
 <script lang="ts">
   import { format, parseISO } from 'date-fns'
-  import { extractLineup, labelKey, labelText, LINEUP_SECTIONS, missingParts, STANDARD_SLOTS, type Requirement } from '$lib/lineup'
+  import { extractLineup, labelKey, LINEUP_SECTIONS, missingParts, STANDARD_SLOTS, type Requirement } from '$lib/lineup'
   import { matchByNames, splitNames } from '$lib/parts'
   import type { RsvpPerson, RsvpRecord, WeekWithDetails } from '$lib/types'
   import Answer from './Answer.svelte'
@@ -20,6 +20,8 @@
     media: 'media'
   }
 
+  const TITLES = { vocalists: '🎤 Vocalists', instrumentalists: '🎸 Instrumentalists', dancers: '💃 Dancers', media: '📹 Media' }
+
   const columns = $derived(
     weeks.map((week) => {
       const lineup = extractLineup(week.service_description)
@@ -38,16 +40,17 @@
   /** The usual parts, then any extra ones the month has, by section. Dancers only when there are some. */
   const groups = $derived.by(() => {
     const sections = LINEUP_SECTIONS.map((section) => {
-      const rows = new Map(STANDARD_SLOTS.filter((s) => s.section === section && section !== 'dancers').map((s) => [`${section}:${labelKey(s.label)}`, labelText(s.label)]))
+      const rows = new Map(STANDARD_SLOTS.filter((s) => s.section === section && section !== 'dancers').map((s) => [`${section}:${labelKey(s.label)}`, s.label]))
       for (const { lineup } of columns) {
         for (const slot of lineup.slots) {
           const key = `${section}:${labelKey(slot.label)}`
-          if (slot.section === section && slot.name.trim() && !rows.has(key)) rows.set(key, labelText(slot.label))
+          if (slot.section === section && slot.name.trim() && !rows.has(key)) rows.set(key, slot.label)
         }
       }
-      return [...rows]
+      return { title: TITLES[section], rows: [...rows] }
     })
-    return [...sections, [['media', 'Media']] as [string, string][]].filter((rows) => rows.length > 0)
+    const media: [string, string][] = [['media', '📹 Media']]
+    return [...sections, { title: TITLES.media, rows: media }].filter((g) => g.rows.length > 0)
   })
 
   // ---- Answers ----
@@ -95,7 +98,7 @@
         {#each columns as { week }, i (week.id)}
           <th scope="col">
             <button onclick={() => onOpen(i)} aria-label="Open {format(parseISO(week.service_date), 'EEEE, MMMM d')}">
-              {format(parseISO(week.service_date), 'EEE, MMM d')}
+              {format(parseISO(week.service_date), 'MMM d')}
             </button>
           </th>
         {/each}
@@ -103,35 +106,36 @@
     </thead>
     <tbody>
       <tr>
-        <th scope="row">What to wear</th>
-        {#each columns as { week } (week.id)}<td class:unset={!week.theme}>{week.theme || 'Not set yet'}</td>{/each}
+        <th scope="row">Theme</th>
+        {#each columns as { week } (week.id)}<td class:unset={!week.theme}>{week.theme || 'Not set'}</td>{/each}
       </tr>
       <tr>
-        <th scope="row">Songs</th>
+        <th scope="row">🎵 Playlist</th>
         {#each columns as { week } (week.id)}
           <td class:unset={!week.playlist_url}>
-            {#if week.playlist_url}<a href={week.playlist_url} target="_blank" rel="noopener">Playlist</a>{:else}Not added yet{/if}
+            {#if week.playlist_url}<a href={week.playlist_url} target="_blank" rel="noopener">YouTube</a>{:else}Not set{/if}
           </td>
         {/each}
       </tr>
       <tr>
-        <th scope="row">Devotion Leader</th>
+        <th scope="row">📖 Devotion Leader</th>
         {#each columns as { week } (week.id)}
-          <td class:unset={!week.devotion}>{#if week.devotion}{week.devotion} <span aria-hidden="true">📖</span>{:else}Not set yet{/if}</td>
+          <td class:unset={!week.devotion}>{#if week.devotion}{week.devotion}{:else}Not set{/if}</td>
         {/each}
       </tr>
     </tbody>
-    {#each groups as rows, g (g)}
+    {#each groups as { title, rows } (title)}
       <tbody>
+        <tr><th scope="rowgroup" class="title" colspan={weeks.length + 1}>{title}</th></tr>
         {#each rows as [key, label] (key)}
           <tr>
             <th scope="row">{label}</th>
             {#each columns as { week, cells, needed } (week.id)}
               <td>
                 {#each cells.get(key) ?? [] as name, i (i)}
-                  <span class="person"><span class="name">{name}</span>{#if signedIn}<Answer status={statusOf(week.service_date, name)} />{/if}</span>
+                  <span class="person">{#if signedIn}<Answer status={statusOf(week.service_date, name)} />{/if}<span class="name">{name}</span></span>
                 {:else}
-                  {#if needed.has(key)}<span class="needed">Needed</span>{:else}<span class="sr-only">Nobody</span>{/if}
+                  {#if needed.has(key)}<span class="needed">Needed</span>{:else}<span class="unset">—</span>{/if}
                 {/each}
               </td>
             {/each}
@@ -145,34 +149,35 @@
 <style>
   .scroll {
     overflow-x: auto;
+    padding-bottom: 16px;
   }
 
   table {
     width: 100%;
-    min-width: calc(160px + var(--weeks) * 140px);
+    min-width: calc(180px + var(--weeks) * 140px);
     table-layout: fixed;
-    border-collapse: collapse;
-    font-size: 15px;
+    border-collapse: separate;
+    border-spacing: 6px 0;
+    font-size: 14px;
   }
 
   thead td {
-    width: 180px;
+    width: 200px;
   }
 
   th,
   td {
-    padding: 8px 16px 8px 0;
+    padding: 9px 8px;
     text-align: left;
     vertical-align: top;
     overflow-wrap: anywhere;
+    border-bottom: 1px solid var(--color-border-soft);
   }
 
-  thead {
-    border-bottom: 1px solid var(--color-border);
-  }
-
-  thead th {
-    padding: 0 16px 0 0;
+  thead th,
+  thead td {
+    padding: 0 0 6px;
+    border: none;
   }
 
   tbody th {
@@ -180,41 +185,47 @@
     color: var(--color-text-secondary);
   }
 
-  tbody + tbody::before {
-    content: '';
-    display: block;
-    height: 16px;
+  /* Same as the week's own section headings. */
+  tbody .title {
+    padding: 24px 0 6px;
+    font-size: 13px;
+    font-weight: 600;
+    letter-spacing: 0.06em;
+    text-transform: uppercase;
+    color: var(--color-text);
+    border-bottom: 1px solid var(--color-border);
   }
 
+  /* Same as the week list's boxes. */
   thead button {
+    width: 100%;
     min-height: 44px;
-    margin-left: -8px;
-    padding: 0 8px;
+    padding: 12px 16px;
+    text-align: left;
     font-size: 15px;
     font-weight: 600;
-    color: var(--color-primary);
-    background: none;
-    border: none;
+    color: var(--color-text);
+    background: var(--color-surface);
+    border: 2px solid var(--color-border);
     border-radius: var(--radius);
   }
 
   thead button:hover {
+    border-color: var(--color-text-muted);
     background: var(--color-bg-hover);
   }
 
   .person {
     display: flex;
-    justify-content: space-between;
     gap: 8px;
-    max-width: 132px;
   }
 
   .name {
-    font-weight: 500;
+    font-weight: 600;
   }
 
   .unset {
-    color: var(--color-text-secondary);
+    color: var(--color-text-muted);
   }
 
   .needed {
@@ -224,5 +235,11 @@
 
   a {
     color: var(--color-primary);
+  }
+
+  .error {
+    margin-bottom: 12px;
+    font-size: 14px;
+    color: var(--color-danger);
   }
 </style>

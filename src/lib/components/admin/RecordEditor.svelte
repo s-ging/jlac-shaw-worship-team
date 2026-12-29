@@ -178,7 +178,7 @@
   }
 
   .help {
-    font-size: 13px;
+    font-size: 12px;
   }
 
   .help.bad {
@@ -213,7 +213,7 @@
   }
 
   summary {
-    font-size: 15px;
+    font-size: 14px;
     min-height: 44px;
     display: flex;
     align-items: center;
@@ -226,7 +226,7 @@
     align-items: center;
     gap: 10px;
     font-weight: 400;
-    font-size: 15px;
+    font-size: 14px;
     min-height: 44px;
   }
 
@@ -236,7 +236,7 @@
   }
 
   .error {
-    font-size: 15px;
+    font-size: 14px;
     color: var(--color-danger);
     background: var(--color-danger-bg);
     border: 1px solid var(--color-danger-border);

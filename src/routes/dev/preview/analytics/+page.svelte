@@ -28,7 +28,7 @@
     Promise.all([loadRoster(), ...months.map(([year, month]) => fetchMonthEvents(year, month))]).then(([users, ...events]) => {
       if (!users.length) problem = 'No scripts/roster.tsv, so nobody can be matched.'
       results = computeAnalytics({ span, weeks: serviceWeeks(events.flat()), users, rsvps: null, edits: null })
-    }).catch(() => (problem = 'Could not read the calendar.'))
+    })
   })
 </script>
 

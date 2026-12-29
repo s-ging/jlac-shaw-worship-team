@@ -1,5 +1,6 @@
 <script lang="ts">
   import { onMount } from 'svelte'
+  import BottomNav from '$lib/components/BottomNav.svelte'
   import Lineup from '$lib/components/Lineup.svelte'
   import RsvpCard from '$lib/components/RsvpCard.svelte'
   import { fetchMonthEvents } from '$lib/google-calendar'
@@ -100,8 +101,8 @@
   }
 
   // The lineup's Save bar takes the docked spot from the RSVP buttons while editing.
+  let lineup = $state<Lineup>()
   let editingLineup = $state(false)
-  let lineup = $state<{ start: () => void }>()
   // Switching who you're viewing as remounts the lineup, closing any edit.
   $effect(() => {
     void viewerEmail
@@ -135,11 +136,11 @@
     <p class="muted">Loading the next service…</p>
   {:else}
     {#key viewerEmail}
-      {#if canEditSchedule(viewer) && !editingLineup}<button class="btn" onclick={() => lineup?.start()}>Edit week</button>{/if}
-      <Lineup bind:this={lineup} eventId={serviceDate} {description} {summary} showAnswers {rsvps} {people} onSaved={() => {}} bind:editing={editingLineup} />
+      {#if canEditSchedule(viewer) && !editingLineup}<button onclick={() => lineup?.start()}>Edit week</button>{/if}
+      <Lineup bind:this={lineup} eventId={serviceDate} {description} {summary} {rsvps} {people} onSaved={() => {}} bind:editing={editingLineup} />
     {/key}
     {#if !editingLineup}
-      <RsvpCard weekId={serviceDate} user={viewer} bind:rsvps bind:people {assigned} names={lineupNames(extractLineup(description))} />
+      <RsvpCard weekId={serviceDate} user={viewer} bind:rsvps bind:people {assigned} />
     {/if}
 
     <details>
@@ -149,6 +150,8 @@
 {description}</pre>
     </details>
   {/if}
+
+  <BottomNav active="calendar" />
 </div>
 
 <style>

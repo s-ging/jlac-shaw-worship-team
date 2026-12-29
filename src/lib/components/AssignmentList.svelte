@@ -1,44 +1,91 @@
 <script lang="ts">
   import AssignmentRow from './AssignmentRow.svelte'
-  import type { WeekWithDetails } from '$lib/types'
-  import { getRoleLabel } from '$lib/group-assignments'
-  import { labelText } from '$lib/lineup'
+  import type { WeekWithDetails, Assignment } from '$lib/types'
+  import { getRoleLabel, getStatusIcon } from '$lib/group-assignments'
 
-  /** The lineup of a week that has no service event with one: whatever that date's other events list. */
-  let { week }: { week: WeekWithDetails } = $props()
+  let { week } = $props<{
+    week: WeekWithDetails
+  }>()
 
-  const VOCAL_SLOTS = ['Lead Vocal', 'Sub-Lead Vocal', 'Secondary Vocal']
+  const vocalSlots = ['Lead Vocal', 'Sub-Lead Vocal', 'Secondary Vocal'] as const
 
-  // The team's order: vocalists, instrumentalists, then media.
-  const groups = $derived([
-    week.assignments
-      .filter((a) => VOCAL_SLOTS.includes(a.instrument_slot))
-      .sort((a, b) => VOCAL_SLOTS.indexOf(a.instrument_slot) - VOCAL_SLOTS.indexOf(b.instrument_slot)),
-    week.assignments.filter((a) => !VOCAL_SLOTS.includes(a.instrument_slot) && a.instrument_slot !== 'Media'),
-    week.assignments.filter((a) => a.instrument_slot === 'Media')
-  ])
+  function getAssignmentsBySlot(slot: string): Assignment[] {
+    return week.assignments?.filter((a: Assignment) => a.instrument_slot === slot) || []
+  }
+
+  function getMediaMembers(): Assignment[] {
+    return week.assignments?.filter((a: Assignment) => a.instrument_slot === 'Media') || []
+  }
+
+  function isInstrumentalist(assignment: Assignment): boolean {
+    return !vocalSlots.includes(assignment.instrument_slot as any) 
+      && assignment.instrument_slot !== 'Media'
+  }
+
+  function getProfileName(assignment: Assignment): string {
+    return assignment.profile?.nickname || assignment.profile_id || 'Unknown'
+  }
+
+  const mediaMembers = $derived(getMediaMembers())
 </script>
 
-{#if week.assignments.length === 0}
-  <p>Lineup not set yet</p>
-{/if}
-{#each groups as group, i (i)}
-  {#if group.length}
-    <div class="group">
-      {#each group as a, j (j)}
-        <AssignmentRow role={labelText(getRoleLabel(a.instrument_slot))} name={a.profile.nickname} />
-      {/each}
-    </div>
+<!-- Vocalists -->
+<div class="group">
+  <h3 class="group-title">🎤 VOCALISTS</h3>
+  {#each vocalSlots as slot}
+    {@const assignments = getAssignmentsBySlot(slot)}
+    {#each assignments as assignment}
+      <AssignmentRow 
+        status={getStatusIcon(assignment.confirmed)}
+        role={getRoleLabel(assignment.instrument_slot)}
+        name={getProfileName(assignment)}
+      />
+    {/each}
+  {/each}
+</div>
+
+<!-- Instrumentalists - ANY non-vocal, non-media assignment -->
+<div class="group">
+  <h3 class="group-title">🎸 INSTRUMENTALISTS</h3>
+  {#each week.assignments as assignment}
+    {#if isInstrumentalist(assignment)}
+      <AssignmentRow 
+        status={getStatusIcon(assignment.confirmed)}
+        role={getRoleLabel(assignment.instrument_slot)}
+        name={getProfileName(assignment)}
+      />
+    {/if}
+  {/each}
+  {#if !week.assignments.some((a: Assignment) => isInstrumentalist(a))}
+    <AssignmentRow empty={true} role="No instrumentalists assigned" />
   {/if}
-{/each}
+</div>
+
+<!-- Media -->
+{#if mediaMembers.length > 0}
+  <div class="group">
+    <h3 class="group-title">📹 MEDIA</h3>
+    {#each mediaMembers as assignment}
+      <AssignmentRow 
+        status={getStatusIcon(assignment.confirmed)}
+        role="📹 Media"
+        name={getProfileName(assignment)}
+      />
+    {/each}
+  </div>
+{/if}
 
 <style>
   .group {
-    margin-bottom: 16px;
+    margin-bottom: 20px;
   }
 
-  p {
+  .group-title {
     font-size: 15px;
-    color: var(--color-text-secondary);
+    font-weight: 600;
+    color: var(--color-text);
+    margin-bottom: 8px;
+    padding-bottom: 4px;
+    border-bottom: 2px solid var(--color-border);
   }
 </style>

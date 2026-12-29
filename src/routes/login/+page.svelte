@@ -42,9 +42,10 @@
 
 <svelte:head><title>Sign in · Praise Team Scheduler</title></svelte:head>
 
-<div class="page">
-  <form onsubmit={submit}>
+<div class="login-page">
+  <form class="card" onsubmit={submit}>
     <h1>Sign in</h1>
+    <p class="hint">Use the account your worship leader set up for you.</p>
 
     {#if error}
       <p class="error" role="alert">{error}</p>
@@ -71,45 +72,94 @@
       disabled={submitting}
     />
 
-    <button class="btn primary" type="submit" disabled={submitting || !email || !password}>
+    <button class="submit" type="submit" disabled={submitting || !email || !password}>
       {submitting ? 'Signing in…' : 'Sign in'}
     </button>
 
-    <p class="help">Forgot your password? Ask a superadmin to set a new one.</p>
+    <p class="footnote">Forgot your password? Ask an admin to set a new one.</p>
   </form>
 </div>
 
 <style>
-  form {
+  .login-page {
+    display: flex;
+    justify-content: center;
+    padding: 32px 16px 64px;
+  }
+
+  .card {
+    width: 100%;
+    max-width: 380px;
     display: flex;
     flex-direction: column;
-    max-width: 380px;
-    margin: 0 auto;
+    background: var(--color-surface);
+    border: 1px solid var(--color-border);
+    border-radius: 12px;
+    padding: 24px 20px;
+  }
+
+  h1 {
+    font-size: 22px;
+    margin: 0 0 4px;
+  }
+
+  .hint {
+    font-size: 14px;
+    color: var(--color-text-secondary);
+    margin: 0 0 20px;
   }
 
   label {
-    font-size: 15px;
-    font-weight: 500;
+    font-size: 13px;
+    font-weight: 600;
     margin-bottom: 6px;
   }
 
   input {
     font-size: 16px; /* 16px stops iOS Safari zooming on focus */
-    min-height: 44px;
-    padding: 0 12px;
+    padding: 12px;
     margin-bottom: 16px;
     border: 1px solid var(--color-border);
-    border-radius: var(--radius);
+    border-radius: 8px;
     background: var(--color-surface);
   }
 
-  .error {
-    margin-bottom: 16px;
+  input:focus {
+    outline: 2px solid var(--color-primary);
+    outline-offset: -1px;
   }
 
-  .help {
-    font-size: 13px;
+  .submit {
+    font-size: 16px;
+    font-weight: 600;
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    border: none;
+    border-radius: 8px;
+    padding: 14px;
+    cursor: pointer;
+    min-height: 48px;
+  }
+
+  .submit:disabled {
+    opacity: 0.55;
+    cursor: default;
+  }
+
+  .error {
+    font-size: 14px;
+    color: var(--color-danger);
+    background: var(--color-danger-bg);
+    border: 1px solid var(--color-danger-border);
+    border-radius: 8px;
+    padding: 10px 12px;
+    margin: 0 0 16px;
+  }
+
+  .footnote {
+    font-size: 12px;
     color: var(--color-text-secondary);
-    margin-top: 16px;
+    text-align: center;
+    margin: 16px 0 0;
   }
 </style>
