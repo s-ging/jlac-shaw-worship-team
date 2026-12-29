@@ -1,15 +1,16 @@
 <script lang="ts">
   import { afterNavigate, replaceState } from '$app/navigation'
   import { page } from '$app/state'
+  import { untrack } from 'svelte'
   import { MediaQuery } from 'svelte/reactivity'
   import { format, isSunday, nextSunday } from 'date-fns'
   import { fetchMonthEvents, processEvent } from '$lib/google-calendar'
   import type { RsvpPerson, RsvpRecord, WeekWithDetails } from '$lib/types'
 
+  import { calendarView } from '$lib/calendar-view.svelte'
   import { findThemeEvent, themeText } from '$lib/theme-events'
   import Invites from '$lib/components/Invites.svelte'
   import MonthGrid from '$lib/components/MonthGrid.svelte'
-  import Segmented from '$lib/components/Segmented.svelte'
   import MonthHeader from '$lib/components/MonthHeader.svelte'
   import WeekNavigator from '$lib/components/WeekNavigator.svelte'
   import WeekDetails from '$lib/components/WeekDetails.svelte'
@@ -41,9 +42,8 @@
   let selectedWeekIndex = $state(0)
 
   /** Week or whole month, on screens wide enough for the grid. Phones always get the week. */
-  let view = $state<'week' | 'month'>('week')
   const wide = new MediaQuery('min-width: 1024px')
-  const showGrid = $derived(wide.current && view === 'month')
+  const showGrid = $derived(wide.current && calendarView.view === 'month')
 
   let lineup = $state<Lineup>()
   let currentWeek = $derived(weeks[selectedWeekIndex] || null)
@@ -184,16 +184,24 @@
   }
   /** The address always names the Sunday on screen, so it can be shared or reloaded. */
   function showInUrl() {
-    if (currentWeek) replaceState(`/${currentWeek.service_date}${view === 'month' ? '?view=month' : ''}`, {})
+    if (currentWeek) replaceState(`/${currentWeek.service_date}${calendarView.view === 'month' ? '?view=month' : ''}`, {})
   }
   function selectWeek(index: number) {
     selectedWeekIndex = index
     showInUrl()
   }
-  function setView(next: 'week' | 'month') {
-    view = next
-    showInUrl()
-  }
+
+  // The switch itself is in the top bar.
+  $effect(() => {
+    calendarView.shown = wide.current && !error && weeks.length > 0 && !editingLineup
+    return () => (calendarView.shown = false)
+  })
+  $effect(() => {
+    void calendarView.view
+    untrack(() => {
+      if (!loading) showInUrl()
+    })
+  })
 
   /**
    * Opens on the coming Sunday (today, if it's Sunday), in whichever month it
@@ -207,7 +215,7 @@
     const [y, m] = week.split('-').map(Number)
     currentDate = new Date(y, m - 1, 1)
     asked = week
-    view = page.url.searchParams.get('view') === 'month' ? 'month' : 'week'
+    calendarView.view = page.url.searchParams.get('view') === 'month' ? 'month' : 'week'
     loadMonth(week)
   })
 </script>
@@ -225,12 +233,6 @@
       onSaved={canEdit && !error && !editingLineup ? () => loadMonth(currentWeek?.service_date) : undefined}
     />
 
-    {#if wide.current && weeks.length > 0 && !error && !editingLineup}
-      <div class="view">
-        <Segmented label="View" options={[{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]} value={view} onchange={setView} />
-      </div>
-    {/if}
-
     {#if error}
       <ErrorState message={error} onRetry={() => loadMonth(asked)} />
     {:else if weeks.length === 0}
@@ -243,7 +245,7 @@
         {weeks}
         signedIn={Boolean(data.user)}
         onOpen={(index) => {
-          view = 'week'
+          calendarView.view = 'week'
           selectWeek(index)
         }}
       />
@@ -297,11 +299,6 @@
 
   .container.grid {
     max-width: 1120px;
-  }
-
-  .view {
-    max-width: 240px;
-    margin: 0 auto 16px;
   }
 
   /* Clears the docked SecondNav. */

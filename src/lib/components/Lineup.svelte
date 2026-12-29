@@ -415,6 +415,21 @@
           <span class="field-hint">Paste a YouTube link</span>
         {/if}
       </label>
+      <label class="field">
+        <span class="field-label">📝 Notes</span>
+        <textarea class="field-input notes" bind:value={notes} rows="3" maxlength={Math.max(NOTES_LIMIT, originalInfo.notes.length)} placeholder="No notes" aria-describedby="notes-hint" disabled={saving}></textarea>
+        <span class="notes-hint" id="notes-hint">Anyone can read these in Google Calendar</span>
+      </label>
+      <!-- Last, because it's picked from the team below and follows it as it changes. -->
+      <label class="field">
+        <span class="field-label">📖 Devotion Leader</span>
+        <select id="devotion" class="pick" class:blank={!devotion} bind:value={devotion} disabled={saving}>
+          <option value="">{devotionChoices.length > 0 ? 'Empty' : 'Pick the team first'}</option>
+          {#each devotionChoices as name (name)}
+            <option value={name}>{name}</option>
+          {/each}
+        </select>
+      </label>
     </section>
     <hr class="divider" />
   {/if}
@@ -505,26 +520,6 @@
       {/if}
     </section>
   {/each}
-
-  {#if editing}
-    <section class="group">
-      <h3 class="group-title">📖 Devotion</h3>
-      <div class="row">
-        <label class="role" for="devotion">📖 Devotion Leader</label>
-        <select id="devotion" class="pick" class:blank={!devotion} bind:value={devotion} disabled={saving}>
-          <option value="">Empty</option>
-          {#each devotionChoices as name (name)}
-            <option value={name}>{name}</option>
-          {/each}
-        </select>
-      </div>
-    </section>
-    <section class="group">
-      <h3 class="group-title" id="notes-title">📝 Notes</h3>
-      <textarea class="field-input notes" bind:value={notes} rows="4" maxlength={Math.max(NOTES_LIMIT, originalInfo.notes.length)} placeholder="No notes" aria-labelledby="notes-title" aria-describedby="notes-hint" disabled={saving}></textarea>
-      <span class="notes-hint" id="notes-hint">Anyone can read these in Google Calendar</span>
-    </section>
-  {/if}
 
   {#if error}
     <p class="error" role="alert">{error}</p>
@@ -682,14 +677,11 @@
 
   .notes {
     display: block;
-    margin-top: 8px;
     line-height: 1.4;
     resize: vertical;
   }
 
   .notes-hint {
-    display: block;
-    margin-top: 4px;
     font-size: 13px;
     color: var(--color-text-secondary);
   }
@@ -717,6 +709,14 @@
     border-radius: 6px;
     background: var(--color-surface) url("data:image/svg+xml,%3Csvg xmlns='http://www.w3.org/2000/svg' width='10' height='6' viewBox='0 0 10 6'%3E%3Cpath d='M1 1l4 4 4-4' fill='none' stroke='%23888' stroke-width='1.5' stroke-linecap='round' stroke-linejoin='round'/%3E%3C/svg%3E") no-repeat right 10px center;
     appearance: none;
+  }
+
+  /* Under its label like the fields around it, not at the end of a row. */
+  .field .pick {
+    text-align: left;
+    text-align-last: left;
+    font-weight: 400;
+    padding-block: 9px;
   }
 
   .pick:focus {

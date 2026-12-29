@@ -2,6 +2,7 @@
   import { extractLineup } from '$lib/lineup'
   import { lineupNames, nameKey } from '$lib/parts'
   import type { WeekWithDetails } from '$lib/types'
+  import Clipped from './Clipped.svelte'
 
   let { week } = $props<{
     week: WeekWithDetails
@@ -16,7 +17,7 @@
 <div class="info-section">
   <div class="info-row">
     <span class="info-label">Theme:</span>
-    <span class="info-value">{week.theme || 'No theme set'}</span>
+    <span class="info-value"><Clipped text={week.theme || 'No theme set'} /></span>
   </div>
   <div class="info-row">
     <span class="info-label">🎵</span>
@@ -58,6 +59,7 @@
     gap: 8px;
     padding: 4px 0;
     flex: 1;
+    min-width: 0;
   }
 
   .info-row.top {
@@ -76,6 +78,7 @@
   }
 
   .info-value {
+    min-width: 0;
     color: var(--color-text);
     font-size: 14px;
   }

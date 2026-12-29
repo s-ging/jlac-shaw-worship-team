@@ -4,6 +4,7 @@
   import { matchByNames, splitNames } from '$lib/parts'
   import type { RsvpPerson, RsvpRecord, WeekWithDetails } from '$lib/types'
   import Answer from './Answer.svelte'
+  import Clipped from './Clipped.svelte'
 
   /**
    * The whole month on a PC: a column per Sunday, a row per part. Shows gaps
@@ -107,7 +108,7 @@
     <tbody>
       <tr>
         <th scope="row">Theme</th>
-        {#each columns as { week } (week.id)}<td class:unset={!week.theme}>{week.theme || 'Not set'}</td>{/each}
+        {#each columns as { week } (week.id)}<td class:unset={!week.theme}><Clipped text={week.theme || 'Not set'} /></td>{/each}
       </tr>
       <tr>
         <th scope="row">🎵 Playlist</th>

@@ -4,6 +4,8 @@
   import '../lib/styles/global.css'
   import { onMount } from 'svelte'
   import { bell, refreshBell } from '$lib/bell.svelte'
+  import { calendarView } from '$lib/calendar-view.svelte'
+  import Segmented from '$lib/components/Segmented.svelte'
 
   let { children, data } = $props()
 
@@ -43,6 +45,17 @@
 <div class="layout">
   <header class="app-header">
     <a href="/" class="app-title">📅 Praise Team Scheduler</a>
+
+    {#if calendarView.shown}
+      <div class="view">
+        <Segmented
+          label="View"
+          options={[{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]}
+          value={calendarView.view}
+          onchange={(view) => (calendarView.view = view)}
+        />
+      </div>
+    {/if}
 
     {#if data.user}
       <div class="account">
@@ -89,6 +102,7 @@
   }
 
   .app-header {
+    position: relative;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -105,6 +119,14 @@
     font-weight: 600;
     color: var(--color-text);
     text-decoration: none;
+  }
+
+  /* Centred over the page, and no taller than the bar already is. */
+  .view {
+    position: absolute;
+    left: 50%;
+    width: 200px;
+    translate: -50% 0;
   }
 
   .app-title:hover {
