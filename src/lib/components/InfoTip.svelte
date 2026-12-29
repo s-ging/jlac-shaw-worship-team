@@ -131,8 +131,8 @@
     justify-content: center;
     width: 20px;
     height: 20px;
-    font-size: 12px;
-    font-weight: 700;
+    font-size: 13px;
+    font-weight: 600;
     color: var(--color-text-secondary);
     border: 1.5px solid currentColor;
     border-radius: 50%;
@@ -162,7 +162,7 @@
     color: var(--color-text);
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-radius: 10px;
+    border-radius: var(--radius);
     box-shadow: 0 8px 24px var(--color-shadow);
   }
 </style>

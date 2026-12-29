@@ -23,6 +23,9 @@ export interface Week {
   service_description?: string
   /** That event's title, which holds the week's theme. */
   service_summary?: string
+  /** Named on the devotion line, as the calendar writes them. */
+  devotion?: string
+  notes?: string
   created_at: string
   updated_at: string
 }

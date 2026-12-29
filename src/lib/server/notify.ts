@@ -56,9 +56,10 @@ function here(at = new Date()): { day: string; hour: number } {
 const expiresAfter = (date: string) => Math.floor(Date.parse(`${date}T00:00:00+08:00`) / 1000) + 2 * 86_400
 
 /** The parts `user` has on `lineup`, as sentences say them: ["Bass", "Media"]. */
-function partsOf(lineup: Lineup, user: PublicUser, team: PublicUser[]): string[] {
+function partsOf(lineup: Lineup, devotion: string, user: PublicUser, team: PublicUser[]): string[] {
   const parts = lineup.slots.filter((s) => s.name.trim() && matchUser(s.name, team) === user).map((s) => labelText(s.label))
   if (splitNames(lineup.media).some((name) => matchUser(name, team) === user)) parts.push('Media')
+  if (matchUser(devotion, team) === user) parts.push('Devotion Leader')
   return parts
 }
 
@@ -95,23 +96,23 @@ export async function recordLineupSave(
   users: UserRecord[],
   before: Lineup,
   after: Lineup,
-  week: { date: string | undefined; theme: string; playlist: string },
+  week: { date: string | undefined; theme: string; playlist: string; devotion: { before: string; after: string } },
   actor: UserRecord
 ): Promise<void> {
-  const { date } = week
+  const { date, theme, playlist, devotion } = week
   if (!date || date < here().day) return
 
   try {
     const team = users.map(toPublicUser)
     const now = new Date().toISOString()
     const writes: Promise<void>[] = [
-      env.NOTIFY_KV.put(weekKey(date), JSON.stringify(snapshot(after, { ...week, date })), { expiration: expiresAfter(date) })
+      env.NOTIFY_KV.put(weekKey(date), JSON.stringify(snapshot(after, { date, theme, playlist })), { expiration: expiresAfter(date) })
     ]
 
     for (const user of team) {
       if (!user.active || user.email === normalizeEmail(actor.email)) continue
-      const parts = partsOf(after, user, team)
-      const had = partsOf(before, user, team)
+      const parts = partsOf(after, devotion.after, user, team)
+      const had = partsOf(before, devotion.before, user, team)
       const gained = parts.some((p) => !had.includes(p))
       if (!gained && parts.length === had.length) continue
 

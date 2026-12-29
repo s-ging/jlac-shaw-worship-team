@@ -11,11 +11,15 @@
 
   const rows = $derived(result?.rows ?? [])
   const max = $derived(result?.max ?? Math.max(0, ...rows.map((r) => r.value)))
-  const hasNumber = $derived(Boolean(result?.value))
+  // Long lists start short; groups are kept whole, since a part cut in half misreads.
+  const SHORT = 8
+  let all = $state(false)
+  const collapses = $derived(rows.length > SHORT + 2 && !rows.some((r) => r.group))
+  const shownRows = $derived(collapses && !all ? rows.slice(0, SHORT) : rows)
   const showsBars = $derived(metric.kind !== 'stat')
 </script>
 
-<section class="card {metric.kind}">
+<section class={metric.kind}>
   <header>
     <h2>{metric.title}</h2>
     <InfoTip label="About {metric.title}">
@@ -25,14 +29,14 @@
   </header>
 
   {#if metric.kind !== 'bars'}
-    <p class="value" class:empty={!hasNumber}>{result?.value ?? '—'}</p>
+    {#if result?.value}<p class="value">{result.value}</p>{/if}
     <p class="caption">{result?.caption ?? 'Not measured yet'}</p>
   {/if}
 
   {#if showsBars}
     {#if rows.length}
       <ul class="bars">
-        {#each rows as row, i (i)}
+        {#each shownRows as row, i (i)}
           {#if row.group && row.group !== rows[i - 1]?.group}
             <li class="group">{row.group}</li>
           {/if}
@@ -45,69 +49,53 @@
           </li>
         {/each}
       </ul>
-    {:else}
-      <div class="empty-plot">
-        <span>
-          {#if metric.kind === 'bars'}{result?.caption ?? 'Not measured yet'}{:else}Each Sunday will show here{/if}
-        </span>
-      </div>
+      {#if collapses}
+        <button class="more" onclick={() => (all = !all)} aria-expanded={all}>{all ? 'Show fewer' : `Show all ${rows.length}`}</button>
+      {/if}
+    {:else if metric.kind === 'bars'}
+      <p class="caption">{result?.caption ?? 'Not measured yet'}</p>
     {/if}
   {/if}
 </section>
 
 <style>
-  .card {
+  section {
     display: flex;
     flex-direction: column;
-    gap: 6px;
     min-width: 0;
-    padding: 16px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
   }
 
   header {
     display: flex;
-    justify-content: space-between;
     align-items: center;
     gap: 8px;
-    min-height: 24px;
+    min-height: 32px;
   }
 
   h2 {
-    font-size: 14px;
-    font-weight: 600;
-    color: var(--color-text-secondary);
-  }
-
-  .hero h2 {
     font-size: 15px;
-    color: var(--color-text);
+    font-weight: 600;
   }
 
   .value {
-    font-size: 30px;
+    font-size: 20px;
     font-weight: 600;
-    line-height: 1.1;
-    color: var(--color-text);
+    font-variant-numeric: tabular-nums;
   }
 
+  /* The one number the page leads with. */
   .hero .value {
-    font-size: 52px;
-  }
-
-  .value.empty {
-    color: var(--color-text-muted);
-  }
-
-  .caption {
-    font-size: 12px;
-    color: var(--color-text-muted);
+    font-size: 40px;
+    line-height: 1.2;
   }
 
   .hero .caption {
     margin-bottom: 8px;
+  }
+
+  .caption {
+    font-size: 13px;
+    color: var(--color-text-secondary);
   }
 
   /* Inside the ⓘ bubble. */
@@ -121,25 +109,22 @@
     display: flex;
     flex-direction: column;
     gap: 8px;
-    margin-top: 6px;
+    margin-top: 8px;
   }
 
   li {
     display: grid;
-    grid-template-columns: minmax(64px, 30%) 1fr auto;
+    grid-template-columns: 96px 1fr 88px;
     align-items: center;
-    gap: 10px;
-    font-size: 13px;
+    gap: 12px;
+    font-size: 15px;
   }
 
   li.group {
     display: block;
-    margin-top: 6px;
-    font-size: 11px;
-    font-weight: 600;
-    letter-spacing: 0.04em;
-    text-transform: uppercase;
-    color: var(--color-text-muted);
+    margin-top: 8px;
+    font-size: 13px;
+    color: var(--color-text-secondary);
   }
 
   li.group:first-child {
@@ -153,32 +138,29 @@
   }
 
   .track {
-    height: 10px;
+    height: 8px;
   }
 
   .bar {
     display: block;
     height: 100%;
-    min-width: 2px;
     background: var(--color-primary);
-    border-radius: 0 4px 4px 0;
   }
 
   .num {
+    font-size: 13px;
+    text-align: right;
     font-variant-numeric: tabular-nums;
     color: var(--color-text-secondary);
   }
 
-  .empty-plot {
-    flex: 1;
-    display: flex;
-    align-items: center;
-    justify-content: center;
-    min-height: 120px;
-    margin-top: 6px;
-    font-size: 13px;
-    color: var(--color-text-muted);
-    border: 1px dashed var(--color-border);
-    border-radius: 8px;
+  .more {
+    align-self: flex-start;
+    min-height: 44px;
+    padding: 0;
+    font-size: 15px;
+    color: var(--color-primary);
+    background: none;
+    border: none;
   }
 </style>

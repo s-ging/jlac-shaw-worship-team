@@ -1,14 +1,19 @@
 <script lang="ts">
-  import { onMount } from 'svelte'
+  import { afterNavigate, replaceState } from '$app/navigation'
+  import { page } from '$app/state'
   import { format, isSunday, nextSunday } from 'date-fns'
-  import { fetchMonthEvents, processEvent, extractMonthlyTheme } from '$lib/google-calendar'
+  import { fetchMonthEvents, processEvent } from '$lib/google-calendar'
   import type { RsvpPerson, RsvpRecord, WeekWithDetails } from '$lib/types'
 
+  import { MediaQuery } from 'svelte/reactivity'
+  import { findThemeEvent, themeText } from '$lib/theme-events'
+  import Invites from '$lib/components/Invites.svelte'
+  import MonthGrid from '$lib/components/MonthGrid.svelte'
+  import Segmented from '$lib/components/Segmented.svelte'
   import MonthHeader from '$lib/components/MonthHeader.svelte'
   import WeekNavigator from '$lib/components/WeekNavigator.svelte'
   import WeekDetails from '$lib/components/WeekDetails.svelte'
   import AssignmentList from '$lib/components/AssignmentList.svelte'
-  import BottomNav from '$lib/components/BottomNav.svelte'
   import LoadingState from '$lib/components/LoadingState.svelte'
   import ErrorState from '$lib/components/ErrorState.svelte'
   import RsvpCard from '$lib/components/RsvpCard.svelte'
@@ -16,7 +21,7 @@
   import { extractLineup, isServiceEvent } from '$lib/lineup'
   import { isNamed, lineupNames } from '$lib/parts'
   import { canEditSchedule } from '$lib/roles'
-  import { extractPlaylist, extractTheme } from '$lib/week-info'
+  import { extractInfo } from '$lib/week-info'
 
   // Auth state comes from +layout.server.ts, so it is known at first paint.
   let { data } = $props()
@@ -28,9 +33,17 @@
   let error = $state<string | null>(null)
   let weeks = $state<WeekWithDetails[]>([])
   let currentDate = $state(new Date(today.getFullYear(), today.getMonth(), 1))
-  let monthName = $state('')
-  let monthTheme = $state('')
+  const monthName = $derived(format(currentDate, 'MMMM yyyy'))
+  const month = $derived(format(currentDate, 'yyyy-MM'))
+  let themes = $state({ month: '', year: '' })
   let selectedWeekIndex = $state(0)
+
+  /** Week or whole month, on screens wide enough for the grid. Phones always get the week. */
+  let view = $state<'week' | 'month'>('week')
+  const wide = new MediaQuery('min-width: 1024px')
+  const showGrid = $derived(wide.current && view === 'month')
+
+  let lineup = $state<Lineup>()
 
   let currentWeek = $derived(weeks[selectedWeekIndex] || null)
 
@@ -71,33 +84,31 @@
    * the view doesn't jump. Only the first load shows the spinner, so a refresh
    * doesn't blank the page.
    */
+  let latest = 0
+  /** The week the address asked for, so Try again goes back to it. */
+  let asked: string | undefined
   async function loadMonth(keepDate?: string) {
-    if (!keepDate) loading = true
+    const request = ++latest
+    if (!keepDate || weeks.length === 0) loading = true
     error = null
 
     try {
-      const year = currentDate.getFullYear()
-      const month = currentDate.getMonth() + 1
-
-      const events = await fetchMonthEvents(year, month)
-
-      if (events.length === 0) {
-        error = 'No events found for this month.'
-        loading = false
-        return
-      }
+      const events = await fetchMonthEvents(currentDate.getFullYear(), currentDate.getMonth() + 1)
+      // Tapping through months quickly: only the last one asked for counts.
+      if (request !== latest) return
 
       weeks = mapEventsToWeeks(events)
-      monthName = format(currentDate, 'MMM yyyy')
       selectedWeekIndex = pickWeek(keepDate)
 
-      const monthlyTheme = extractMonthlyTheme(events)
-      if (monthlyTheme) monthTheme = monthlyTheme
+      const themeOf = (period: string) => themeText(findThemeEvent(events, period))
+      themes = { month: themeOf(month), year: themeOf(month.slice(0, 4)) }
+      showInUrl()
     } catch (err) {
+      if (request !== latest) return
       console.error('Error loading month:', err)
-      error = 'Failed to load schedule. Please try again.'
+      error = "Couldn't load the schedule. Check your connection."
     } finally {
-      loading = false
+      if (request === latest) loading = false
     }
   }
 
@@ -147,8 +158,11 @@
         week.service_description = event.description ?? ''
         week.service_summary = event.summary ?? ''
         // The theme is the service's title; the description's "Motif:" line is a colour, not the theme.
-        week.theme = extractTheme(event.summary)
-        week.playlist_url = extractPlaylist(event.description) || week.playlist_url
+        const info = extractInfo(event)
+        week.theme = info.theme
+        week.playlist_url = info.playlist || week.playlist_url
+        week.devotion = info.devotion
+        week.notes = info.notes
       }
       const processed = processEvent(event)
       if (!week.playlist_url && processed.playlistUrl) week.playlist_url = processed.playlistUrl
@@ -160,112 +174,145 @@
   // ---- Navigation ----
   function prevMonth() {
     currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() - 1, 1)
+    themes = { month: '', year: '' }
     loadMonth()
   }
   function nextMonth() {
     currentDate = new Date(currentDate.getFullYear(), currentDate.getMonth() + 1, 1)
+    themes = { month: '', year: '' }
     loadMonth()
+  }
+  /** The address always names the Sunday on screen, so it can be shared or reloaded. */
+  function showInUrl() {
+    if (currentWeek) replaceState(`/${currentWeek.service_date}${view === 'month' ? '?view=month' : ''}`, {})
   }
   function selectWeek(index: number) {
     selectedWeekIndex = index
+    showInUrl()
+  }
+  function setView(next: 'week' | 'month') {
+    view = next
+    showInUrl()
   }
 
   /**
    * Opens on the coming Sunday (today, if it's Sunday), in whichever month it
    * falls: on Tuesday the 29th that's next month's first Sunday, not the top
-   * of this one. `/?week=2026-10-04` opens that Sunday instead; the bell and
-   * the emails link there.
+   * of this one. `/2026-10-04` opens that Sunday instead. `/?week=2026-10-04`
+   * is the older form, which emails already sent link to.
    */
-  onMount(() => {
-    const asked = new URLSearchParams(location.search).get('week')
-    const week = asked && /^\d{4}-\d{2}-\d{2}$/.test(asked) ? asked : format(isSunday(today) ? today : nextSunday(today), 'yyyy-MM-dd')
+  afterNavigate(() => {
+    const param = page.params.week ?? page.url.searchParams.get('week')
+    const week = param && /^\d{4}-\d{2}-\d{2}$/.test(param) ? param : format(isSunday(today) ? today : nextSunday(today), 'yyyy-MM-dd')
     const [y, m] = week.split('-').map(Number)
     currentDate = new Date(y, m - 1, 1)
+    asked = week
+    view = page.url.searchParams.get('view') === 'month' ? 'month' : 'week'
     loadMonth(week)
   })
 </script>
 
-{#if loading}
-  <LoadingState />
-{:else if error}
-  <ErrorState message={error} onRetry={loadMonth} />
-{:else if weeks.length === 0}
-  <div class="container">
-    <div class="empty-box">
-      <p class="empty-icon">📅</p>
-      <p class="empty-message">No events found for {monthName}</p>
+<svelte:head><title>Praise Team Scheduler</title></svelte:head>
+
+<div class="container" class:docked={assigned || editingLineup} class:grid={showGrid}>
+  <MonthHeader
+    {month}
+    {monthName}
+    monthTheme={themes.month}
+    yearTheme={themes.year}
+    onPrev={prevMonth}
+    onNext={nextMonth}
+    onSaved={canEdit && !loading && !error && !editingLineup ? () => loadMonth(currentWeek?.service_date) : undefined}
+  />
+  {#if wide.current && weeks.length > 0 && !editingLineup}
+    <div class="view">
+      <Segmented label="View" options={[{ value: 'week', label: 'Week' }, { value: 'month', label: 'Month' }]} value={view} onchange={setView} />
     </div>
-  </div>
-{:else}
-  <div class="container" class:docked={assigned || editingLineup}>
-    <MonthHeader
-      {monthName}
-      {monthTheme}
-      onPrev={prevMonth}
-      onNext={nextMonth}
-    />
+  {/if}
 
-    <WeekNavigator
+  {#if loading}
+    <LoadingState />
+  {:else if error}
+    <ErrorState message={error} onRetry={() => loadMonth(asked)} />
+  {:else if !currentWeek}
+    <p class="empty">Nothing scheduled this month</p>
+  {:else if showGrid}
+    <MonthGrid
       {weeks}
-      selectedIndex={selectedWeekIndex}
-      onSelect={selectWeek}
+      signedIn={Boolean(data.user)}
+      onOpen={(index) => {
+        view = 'week'
+        selectWeek(index)
+      }}
     />
+  {:else}
+    <WeekNavigator {weeks} selectedIndex={selectedWeekIndex} onSelect={selectWeek} />
 
-    {#if currentWeek}
-      <!-- While editing, the lineup shows the theme and playlist as fields in this spot. -->
-      {#if !editingLineup}
-        <WeekDetails week={currentWeek} />
-      {/if}
-      {#if useServiceLineup && currentWeek.google_event_id}
-        <Lineup
-          eventId={currentWeek.google_event_id}
-          description={currentWeek.service_description ?? ''}
-          summary={currentWeek.service_summary ?? ''}
-          {canEdit}
-          {rsvps}
-          {people}
-          onSaved={() => loadMonth(currentWeek.service_date)}
-          bind:editing={editingLineup}
-        />
-      {:else}
-        <AssignmentList week={currentWeek} />
-      {/if}
-      <!-- Editing is about who's assigned, not who's coming, so no RSVP while it's open. -->
-      {#if !editingLineup}
-        <RsvpCard weekId={currentWeek.service_date} user={data.user} bind:rsvps bind:people {assigned} />
-      {/if}
+    <!-- While editing, the lineup shows the outfit and playlist as fields in this spot. -->
+    <WeekDetails
+      week={currentWeek}
+      editing={editingLineup}
+      onEdit={canEdit && currentWeek.google_event_id ? () => lineup?.start() : undefined}
+    />
+    <!-- Editing is about who's assigned, not who's coming, so no RSVP while it's open. -->
+    {#if !editingLineup}
+      <RsvpCard
+        weekId={currentWeek.service_date}
+        user={data.user}
+        bind:rsvps
+        bind:people
+        {assigned}
+        names={lineupNames(extractLineup(currentWeek.service_description))}
+      />
     {/if}
-
-    <BottomNav active="calendar" />
-  </div>
-{/if}
+    {#if useServiceLineup && currentWeek.google_event_id}
+      <Lineup
+        bind:this={lineup}
+        eventId={currentWeek.google_event_id}
+        description={currentWeek.service_description ?? ''}
+        summary={currentWeek.service_summary ?? ''}
+        showAnswers={Boolean(data.user)}
+        {rsvps}
+        {people}
+        onSaved={() => loadMonth(currentWeek.service_date)}
+        bind:editing={editingLineup}
+      />
+      {#if canEdit && !editingLineup && currentWeek.service_date >= format(today, 'yyyy-MM-dd')}
+        <Invites eventId={currentWeek.google_event_id} description={currentWeek.service_description ?? ''} />
+      {/if}
+    {:else}
+      <AssignmentList week={currentWeek} />
+    {/if}
+  {/if}
+</div>
 
 <style>
   .container {
-    max-width: 480px;
+    max-width: 560px;
     margin: 0 auto;
-    padding: 16px 12px 80px 12px;
-    min-height: 100svh;
+    padding: 8px 16px 24px;
   }
 
-  /* Clears the docked SecondNav and the bottom nav. */
+  .container.grid {
+    max-width: 1120px;
+  }
+
+  .view {
+    max-width: 240px;
+    margin: 8px auto 16px;
+  }
+
+  /* Room for the docked bar, so it never covers the last row. */
   @media (max-width: 640px) {
     .container.docked {
-      padding-bottom: 150px;
+      padding-bottom: 88px;
     }
   }
 
-  .empty-box {
+  .empty {
+    padding: 48px 0;
     text-align: center;
-    padding: 60px 20px;
-  }
-  .empty-icon {
-    font-size: 48px;
-    margin-bottom: 16px;
-  }
-  .empty-message {
-    font-size: 18px;
+    font-size: 15px;
     color: var(--color-text-secondary);
-    margin-bottom: 8px;
   }
 </style>

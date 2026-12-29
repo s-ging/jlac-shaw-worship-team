@@ -13,8 +13,7 @@
 
 export type MetricKey =
   | 'playlistLateness'
-  | 'leadingPerMonth'
-  | 'songLeaderPickRate'
+  | 'timesLed'
   | 'backupVocalPickRate'
   | 'musicianPickRate'
   | 'timesServed'
@@ -79,56 +78,49 @@ export const METRICS: Metric[] = [
   {
     key: 'playlistLateness',
     kind: 'hero',
-    title: 'Playlist submission',
+    title: 'Playlist ready',
     question: 'On average, how many days before Sunday is the playlist in? The bars show each Sunday.',
-    source: 'Changelog: when the "Playlist" change was saved, against the Sunday. Playlists pasted straight into Google Calendar have no time, so they are left out.'
+    source: 'The Log. Playlists pasted straight into Google Calendar have no time, so they are left out.'
   },
   {
     key: 'responseRate',
     kind: 'stat',
-    title: 'Response rate',
+    title: 'Answered',
     question: 'Of the people on a lineup, how many answered at all?',
-    source: 'RSVPs against each lineup'
+    source: 'Answers for each lineup'
   },
   {
     key: 'noRate',
     kind: 'stat',
-    title: '"No" rate',
-    question: 'Of the answers from people on a lineup, how many were ❌ no?',
-    source: 'RSVPs for the Sundays they were on'
+    title: 'Can\'t make it',
+    question: 'Of the answers from people on a lineup, how many can\'t make it?',
+    source: 'Answers for each lineup'
   },
   {
     key: 'lateChanges',
     kind: 'stat',
     title: 'Late changes',
     question: 'How many lineup edits were made in the last 3 days before a Sunday?',
-    source: 'Changelog: lineup edits and their dates'
+    source: 'The Log'
   },
   {
-    key: 'leadingPerMonth',
+    key: 'timesLed',
     kind: 'bars',
-    title: 'Leading per month',
+    title: 'Times led',
     question: 'How many Sundays did each song leader lead? The shortest bar is who led least.',
     source: 'Calendar lineups: the Praise Leader slot'
   },
   {
-    key: 'songLeaderPickRate',
-    kind: 'bars',
-    title: 'Song leader pick rate',
-    question: 'Of the Sundays each song leader could lead, how many were they picked for?',
-    source: 'Calendar lineups and who is marked for Vocals'
-  },
-  {
     key: 'backupVocalPickRate',
     kind: 'bars',
-    title: 'Backup vocalist pick rate',
+    title: 'Times on backup vocals',
     question: 'How often is each vocalist picked for a vocal slot other than Praise Leader?',
     source: 'Calendar lineups: the other vocal slots'
   },
   {
     key: 'musicianPickRate',
     kind: 'bars',
-    title: 'Musician pick rate',
+    title: 'Times on each instrument',
     question: 'How often is each musician picked for the parts they play (drums, guitar, bass, keys)?',
     source: 'Calendar lineups and the parts people play'
   },

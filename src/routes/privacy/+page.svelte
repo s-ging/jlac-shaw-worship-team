@@ -52,6 +52,11 @@
       The App does not ask you to connect your personal Google account, and it has no
       access to your personal calendar, email, or Google profile.
     </p>
+    <p>
+      When a leader invites the lineup in Google Calendar, the App adds your email
+      address to a private event on the church's account. Google sends you the
+      invitation, and the App reads your reply. Other guests can't see your address.
+    </p>
 
     <h2>4. Data Storage</h2>
     <p>

@@ -13,7 +13,7 @@ editing and a changelog.
 | Level | Can |
 |---|---|
 | Member | See the schedule, RSVP for themselves |
-| Admin (song leader) | Also edit lineups, RSVP for others, read the changelog (`/log`) |
+| Admin (song leader) | Also edit weeks and themes, send invites, RSVP for others, read the changelog (`/log`) |
 | Superadmin | Also add people, change access, reset passwords (`/admin`) |
 
 ## Runbook
@@ -125,6 +125,26 @@ Without the secrets the app works as before: the bell fills in, nothing is email
 Failed sends show in the Pages function logs and the script's **Executions**, never
 to the person saving.
 
+**Notes, Devotion Leader and themes.** All are plain text in the team calendar, so
+they read the same there. Notes sit under a "Notes" heading at the end of the
+Sunday event. The Devotion Leader is the name after "c/o" on the "Devotion Time:"
+line. The month theme is a month-long event (`"Alay Na Papuri"`) and the year theme
+a year-long one (`2027 Theme: "Rooted"`). The app renames or adds theme events but
+never deletes one: do that in Google Calendar.
+
+**Google Calendar invites.** Off until the `GOOGLE_INVITE_CALENDAR_ID` secret is set:
+
+```sh
+npx wrangler pages secret put GOOGLE_INVITE_CALENDAR_ID --project-name=jlac-shaw-worship-team
+```
+
+Enter `primary` for the church account's own calendar, after checking it isn't
+shared publicly. Never use the team calendar: it's public, and guests' emails would
+be on it. A leader presses **Invite** on a week and Google emails everyone on the
+lineup who has an account. Saving a lineup never emails invites; the button says
+when they're out of date. Yes, Maybe and No in Google Calendar show in the app the
+next time anyone opens that week.
+
 **Install on a phone.** The app is a PWA: open it in the phone's browser, then
 Android Chrome → menu → **Install app**, or iPhone Safari → Share → **Add to Home
 Screen**. It opens full screen, and without signal it shows the last schedule you
@@ -182,10 +202,12 @@ preview deployments, so testing never touches real data.
 npm install
 npm run dev          # local KV lives under .wrangler/ and starts empty
 npm run check        # type check
+npm test             # what the app writes into calendar events reads back the same
 ```
 
 `.env` holds local secrets (never committed): `BOOTSTRAP_SECRET`,
-`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`, `MAILER_URL`,
+`GOOGLE_CLIENT_ID`, `GOOGLE_CLIENT_SECRET`, `GOOGLE_REFRESH_TOKEN`,
+`GOOGLE_INVITE_CALENDAR_ID` (optional), `MAILER_URL`,
 `MAILER_SECRET`, `STARTING_PASSWORD`. Production secrets are set on the Pages project (`npm run
 google:auth` sets the Google ones). Local dev with the mailer set up sends real email.
 

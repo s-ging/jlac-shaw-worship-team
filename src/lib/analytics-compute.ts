@@ -144,30 +144,19 @@ export function computeAnalytics({ span, weeks, users, rsvps, edits }: Analytics
   const rateRows = (people: PublicUser[], counts: Map<PublicUser, number>): BarRow[] =>
     people.map((u) => {
       const n = counts.get(u) ?? 0
-      return { label: nameOf(u), value: n / sundays, display: `${pct(n, sundays)} · ${n}` }
+      return { label: nameOf(u), value: n / sundays, display: `${n} of ${sundays}` }
     })
 
   // ---- Lineups ----
 
   if (!sundays) {
-    for (const key of ['leadingPerMonth', 'songLeaderPickRate', 'backupVocalPickRate', 'musicianPickRate', 'timesServed'] as const) {
+    for (const key of ['timesLed', 'backupVocalPickRate', 'musicianPickRate', 'timesServed'] as const) {
       results[key] = none
     }
   } else {
     const leading = countSundays((s) => s.key === 'praiseleader')
     const leaders = team.filter((u) => userParts(u).has('leadvocal') || leading.has(u))
-    const months = new Set(past.map((w) => w.date.slice(0, 7))).size
-    results.leadingPerMonth = {
-      max: Math.max(1, ...leading.values()),
-      rows: leaders
-        .map((u) => {
-          const n = leading.get(u) ?? 0
-          const perMonth = months > 1 ? ` · ${(n / months).toFixed(1)}/mo` : ''
-          return { label: nameOf(u), value: n, display: `${n}${perMonth}` }
-        })
-        .sort(byValue)
-    }
-    results.songLeaderPickRate = { max: 1, rows: rateRows(leaders, leading).sort(byValue) }
+    results.timesLed = { max: 1, rows: rateRows(leaders, leading).sort(byValue) }
 
     const backing = countSundays((s) => s.section === 'vocalists' && s.key !== 'praiseleader')
     const vocalists = team.filter((u) => {
@@ -185,15 +174,7 @@ export function computeAnalytics({ span, weeks, users, rsvps, edits }: Analytics
     results.musicianPickRate = { max: 1, rows: musicianRows }
 
     const served = countSundays(() => true)
-    results.timesServed = {
-      max: sundays,
-      rows: team
-        .map((u) => {
-          const n = served.get(u) ?? 0
-          return { label: nameOf(u), value: n, display: `${n} of ${sundays}` }
-        })
-        .sort(byValue)
-    }
+    results.timesServed = { max: 1, rows: rateRows(team, served).sort(byValue) }
   }
 
   // ---- RSVPs ----
@@ -213,7 +194,7 @@ export function computeAnalytics({ span, weeks, users, rsvps, edits }: Analytics
       }
     }
     results.responseRate = assigned
-      ? { value: pct(answered, assigned), caption: `${answered} of ${assigned} answered · ${plural(sundays, 'Sunday')}` }
+      ? { value: pct(answered, assigned), caption: `${answered} of ${assigned}` }
       : { caption: sundays ? 'No one on these lineups is in the app' : none.caption }
     results.noRate = answered
       ? { value: pct(no, answered), caption: `${no} of ${plural(answered, 'answer')}` }
@@ -225,14 +206,14 @@ export function computeAnalytics({ span, weeks, users, rsvps, edits }: Analytics
   if (edits) {
     const pastDates = new Set(past.map((w) => w.date))
     const late = edits.filter((e) => {
-      if (!pastDates.has(e.date) || !e.changes.some((c) => c.label !== 'Theme' && c.label !== 'Playlist')) return false
+      if (!pastDates.has(e.date) || !e.changes.some((c) => !['Theme', 'Playlist', 'Devotion Leader', 'Notes'].includes(c.label))) return false
       const before = daysBetween(manilaDay(e.at), e.date)
       return before >= 0 && before <= LATE_DAYS
     })
     results.lateChanges = sundays
       ? {
           value: String(late.length),
-          caption: `in the ${LATE_DAYS} days before a Sunday, over ${plural(sundays, 'Sunday')}`
+          caption: `in the ${LATE_DAYS} days before a Sunday`
         }
       : { caption: none.caption }
 
@@ -265,12 +246,12 @@ export function computeAnalytics({ span, weeks, users, rsvps, edits }: Analytics
       const average = rows.reduce((sum, r) => sum + r.value, 0) / rows.length
       results.playlistLateness = {
         value: `${average.toFixed(1)} days`,
-        caption: [`early on average, over ${plural(rows.length, 'Sunday')}`, ...notes].join(' · '),
+        caption: ['before Sunday, on average', ...notes].join('. '),
         rows,
         max: Math.max(1, ...rows.map((r) => r.value))
       }
     } else {
-      results.playlistLateness = { caption: ['No playlists saved in the app yet', ...notes].join(' · '), rows: [] }
+      results.playlistLateness = { caption: ['No playlists saved in the app yet', ...notes].join('. '), rows: [] }
     }
   }
 

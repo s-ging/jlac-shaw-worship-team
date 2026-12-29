@@ -36,18 +36,18 @@
     padding: 4px;
     background: var(--color-bg);
     border: 1px solid var(--color-border);
-    border-radius: 10px;
+    border-radius: var(--radius);
   }
 
   button {
     min-height: 40px;
     padding: 0 10px;
-    font-size: 14px;
+    font-size: 15px;
     font-weight: 500;
     color: var(--color-text-secondary);
     background: none;
     border: none;
-    border-radius: 7px;
+    border-radius: var(--radius);
     touch-action: manipulation;
   }
 
@@ -56,8 +56,7 @@
   }
 
   button.selected {
-    font-weight: 600;
-    color: var(--color-on-primary);
-    background: var(--color-primary);
+    color: var(--color-text);
+    background: var(--color-bg-active);
   }
 </style>

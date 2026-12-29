@@ -1,6 +1,5 @@
 <script lang="ts">
   import { page } from '$app/state'
-  import BottomNav from '$lib/components/BottomNav.svelte'
 
   let { children, data } = $props()
 
@@ -35,18 +34,14 @@
   </nav>
 {/if}
 
-<div class="content">
-  {@render children()}
-</div>
-
-<BottomNav active="admin" />
+{@render children()}
 
 <style>
   .tabs {
     display: flex;
     justify-content: center;
     gap: 4px;
-    padding: 12px 16px 0;
+    padding: 4px 16px 0;
   }
 
   .tabs a {
@@ -66,13 +61,7 @@
   }
 
   .tabs a.active {
-    font-weight: 600;
     color: var(--color-primary);
     border-bottom-color: var(--color-primary);
-  }
-
-  /* Room for BottomNav (53px) below the last row. */
-  .content {
-    padding-bottom: 64px;
   }
 </style>

@@ -4,6 +4,8 @@ import { requireEnv } from '$lib/server/platform'
 import { requireAuth } from '$lib/server/auth'
 import { appendLog } from '$lib/server/log'
 import { calendarName, namesOf } from '$lib/parts'
+import { pullAnswers, pushAnswer } from '$lib/server/invites'
+import { afterResponse } from '$lib/server/mailer'
 import type { RsvpPerson, RsvpStatus } from '$lib/types'
 import type { RequestHandler } from './$types'
 
@@ -18,6 +20,7 @@ export const GET: RequestHandler = async (event) => {
   requireAuth(event)
   const env = requireEnv(event.platform)
   const [rsvps, users] = await Promise.all([listRsvpsForWeek(env, event.params.id), listUsers(env)])
+  await pullAnswers(env, event.params.id, rsvps, users)
 
   const people: Record<string, RsvpPerson> = {}
   for (const user of users) {
@@ -61,6 +64,7 @@ export const PATCH: RequestHandler = async (event) => {
   const weekId = event.params.id
   const before = await getRsvp(env, weekId, target)
   const record = await putRsvp(env, weekId, target, status, user.email)
+  await afterResponse(event.platform, pushAnswer(env, weekId, target, status))
 
   if (before?.status !== status) {
     const who = isSelf ? 'their' : `${target}'s`

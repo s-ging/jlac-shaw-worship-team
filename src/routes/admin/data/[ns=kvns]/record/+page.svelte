@@ -89,8 +89,6 @@
   <h1><code>{record.key}</code></h1>
 
   <dl class="facts">
-    <dt>Namespace</dt>
-    <dd><code>{data.ns}</code></dd>
     <dt>Expires</dt>
     <dd>{record.expiration ? formatExpiration(record.expiration) : 'Never'}</dd>
   </dl>
@@ -133,7 +131,7 @@
   {/if}
 
   {#if info.readOnly}
-    <p class="hint">The changelog is append-only. Entries can't be edited or deleted.</p>
+    <p class="hint">Log entries can't be edited or deleted.</p>
   {:else}
     {#if isSession || data.userEmail}
       <section class="card">
@@ -193,19 +191,15 @@
     display: inline-flex;
     align-items: center;
     min-height: 44px;
-    font-size: 14px;
+    font-size: 15px;
     color: var(--color-primary);
     text-decoration: none;
     align-self: flex-start;
   }
 
   h1 {
-    font-size: 17px;
-    overflow-wrap: anywhere;
-  }
-
-  h2 {
     font-size: 16px;
+    overflow-wrap: anywhere;
   }
 
   .facts {
@@ -222,7 +216,7 @@
   .card {
     background: var(--color-surface);
     border: 1px solid var(--color-border);
-    border-radius: 12px;
+    border-radius: var(--radius);
     padding: 12px 14px;
     display: flex;
     flex-direction: column;
@@ -257,7 +251,7 @@
 
   .notice,
   .error {
-    font-size: 14px;
+    font-size: 15px;
     border-radius: var(--radius);
     padding: 10px 12px;
   }
@@ -275,7 +269,7 @@
   }
 
   .edit {
-    font-size: 14px;
+    font-size: 15px;
     background: none;
     border: 1px solid var(--color-border);
     border-radius: var(--radius);

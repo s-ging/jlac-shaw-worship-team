@@ -1,5 +1,6 @@
 <script lang="ts">
   import { formatDistanceToNowStrict, parseISO, format } from 'date-fns'
+  import Icon from './Icon.svelte'
   import { joinNames } from '$lib/parts'
   import type { AssignmentNotice } from '$lib/types'
 
@@ -8,23 +9,21 @@
 </script>
 
 {#if notices.length === 0}
-  <p class="empty">Nothing yet. When a leader puts you on a Sunday lineup, it shows up here.</p>
+  <p class="empty">Nothing yet</p>
 {:else}
-  <ul class="list">
+  <ul>
     {#each notices as notice (notice.date)}
       <li>
-        <a class="item" class:unread={notice.unread} href="/?week={notice.date}">
-          <span class="dot" aria-hidden="true"></span>
+        <a href="/{notice.date}">
           <span class="body">
-            <span class="what">
-              <strong>{format(parseISO(notice.date), 'EEEE, MMMM d')}</strong>
-              <span class="parts">{joinNames(notice.parts)}</span>
-            </span>
+            <span class="what">{format(parseISO(notice.date), 'EEEE, MMMM d')}</span>
+            <span class="parts">{joinNames(notice.parts)}</span>
             <span class="meta">
-              {notice.by} put you on the lineup · {formatDistanceToNowStrict(parseISO(notice.updatedAt), { addSuffix: true })}
-              {#if notice.unread}<span class="sr-only">(new)</span>{/if}
+              Added by {notice.by} {formatDistanceToNowStrict(parseISO(notice.updatedAt), { addSuffix: true })}
             </span>
           </span>
+          {#if notice.unread}<span class="new">New</span>{/if}
+          <Icon name="right" />
         </a>
       </li>
     {/each}
@@ -33,87 +32,56 @@
 
 <style>
   .empty {
-    font-size: 14px;
+    font-size: 15px;
     color: var(--color-text-secondary);
-    background: var(--color-surface);
-    border: 1px dashed var(--color-border);
-    border-radius: 12px;
-    padding: 20px 16px;
-    text-align: center;
   }
 
-  .list {
+  ul {
     list-style: none;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
-    overflow: hidden;
   }
 
   li + li {
     border-top: 1px solid var(--color-border);
   }
 
-  .item {
+  a {
     display: flex;
     gap: 12px;
-    align-items: flex-start;
-    padding: 14px 16px;
-    color: inherit;
+    align-items: center;
+    padding: 12px 0;
+    color: var(--color-text-secondary);
     text-decoration: none;
-    min-height: 44px;
   }
 
-  .item:hover {
-    background: var(--color-bg-hover);
-  }
-
-  .item.unread {
-    background: var(--color-bg-active);
-  }
-
-  .dot {
-    flex-shrink: 0;
-    width: 8px;
-    height: 8px;
-    margin-top: 7px;
-    border-radius: 50%;
-    background: transparent;
-  }
-
-  .unread .dot {
-    background: var(--color-primary);
+  a:hover .what {
+    color: var(--color-primary);
   }
 
   .body {
     display: flex;
+    flex: 1;
     flex-direction: column;
-    gap: 3px;
+    gap: 2px;
     min-width: 0;
-  }
-
-  .what {
-    display: flex;
-    flex-wrap: wrap;
-    gap: 2px 8px;
     font-size: 15px;
   }
 
-  .parts {
-    color: var(--color-primary);
+  .what {
     font-weight: 600;
+    color: var(--color-text);
+  }
+
+  .parts {
+    color: var(--color-text);
   }
 
   .meta {
     font-size: 13px;
-    color: var(--color-text-secondary);
   }
 
-  .sr-only {
-    position: absolute;
-    width: 1px;
-    height: 1px;
-    overflow: hidden;
-    clip: rect(0 0 0 0);
+  .new {
+    font-size: 13px;
+    font-weight: 600;
+    color: var(--color-primary);
   }
 </style>

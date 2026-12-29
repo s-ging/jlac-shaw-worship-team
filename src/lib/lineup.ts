@@ -92,21 +92,26 @@ export function isHtml(description: string): boolean {
   return /<br\s*\/?>|<\/?(?:b|a|p|div|span)\b/i.test(description)
 }
 
-function splitLines(description: string): { lines: string[]; html: boolean } {
+export function splitLines(description: string): { lines: string[]; html: boolean } {
   return { lines: description.split(/<br\s*\/?>|\r?\n/i), html: isHtml(description) }
 }
 
-function toText(raw: string): string {
+export function toText(raw: string): string {
   return raw
     .replace(/<[^>]*>/g, '')
     .replace(/&nbsp;/g, ' ')
     .replace(/&lt;/g, '<')
     .replace(/&gt;/g, '>')
+    .replace(/&quot;/g, '"')
+    .replace(/&#39;/g, "'")
     .replace(/&amp;/g, '&')
     .trim()
 }
 
-function parseHeader(text: string): { section: LineupSection | 'media'; rest: string } | null {
+/** The heading above the week's notes, which run from there to the end of the description. */
+export const NOTES_HEADING = /^notes\s*:?$/i
+
+export function parseHeader(text: string): { section: LineupSection | 'media'; rest: string } | null {
   const m = text.match(/^(vocalists|instrumentalists|dancers|media)\b\s*:?\s*(.*)$/i)
   if (!m) return null
   const section = m[1].toLowerCase() as LineupSection | 'media'
@@ -149,6 +154,8 @@ function locate(lines: string[]): Located | null {
     }
 
     if (start < 0) continue
+    // Without this, notes under an empty Media heading would read as media names.
+    if (NOTES_HEADING.test(text)) break
 
     if (!text) {
       if (section === 'media' && media.length > 0) break

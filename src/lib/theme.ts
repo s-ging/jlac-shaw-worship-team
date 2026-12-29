@@ -12,7 +12,7 @@ export const THEME_OPTIONS: { value: ThemePref; label: string }[] = [
   { value: 'system', label: 'System' },
   { value: 'light', label: 'Light' },
   { value: 'dark', label: 'Dark' },
-  { value: 'amoled', label: 'AMOLED' }
+  { value: 'amoled', label: 'Black' }
 ]
 
 const KEY = 'theme'

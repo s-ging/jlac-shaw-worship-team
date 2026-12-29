@@ -5,57 +5,35 @@
   }>()
 </script>
 
-<div class="container">
-  <div class="error-box">
-    <p class="error-icon">⚠️</p>
-    <p class="error-message">{message}</p>
-    <button class="retry-btn" onclick={onRetry}>Try Again</button>
-  </div>
+<div class="error-box" role="alert">
+  <p>{message}</p>
+  <button onclick={onRetry}>Try again</button>
 </div>
 
 <style>
-  .container {
-    max-width: 100%;
-    padding: 16px 12px 80px 12px;
-    min-height: 100svh;
-  }
-
   .error-box {
-    display: flex;
-    flex-direction: column;
-    align-items: center;
-    justify-content: center;
-    padding: 40px 20px;
+    padding: 48px 0;
     text-align: center;
-    min-height: 60svh;
   }
 
-  .error-icon {
-    font-size: 48px;
+  p {
+    font-size: 15px;
     margin-bottom: 16px;
   }
 
-  .error-message {
-    font-size: 18px;
-    color: var(--color-text);
-    font-weight: 500;
-    margin-bottom: 16px;
-  }
-
-  .retry-btn {
-    background: var(--color-primary);
-    color: var(--color-on-primary);
-    border: none;
-    padding: 12px 32px;
-    border-radius: var(--radius);
-    font-size: 16px;
-    font-weight: 500;
-    cursor: pointer;
-    touch-action: manipulation;
+  button {
     min-height: 44px;
+    padding: 0 20px;
+    font-size: 15px;
+    font-weight: 600;
+    color: var(--color-on-primary);
+    background: var(--color-primary);
+    border: none;
+    border-radius: var(--radius);
+    touch-action: manipulation;
   }
 
-  .retry-btn:hover {
+  button:hover {
     background: var(--color-primary-hover);
   }
 </style>

@@ -17,6 +17,21 @@ export interface CalendarEvent {
   summary?: string
   description?: string
   start?: { date?: string; dateTime?: string }
+  end?: { date?: string; dateTime?: string }
+  status?: string
+  attendees?: Attendee[]
+}
+
+export interface Attendee {
+  email: string
+  responseStatus?: string
+}
+
+/** Where a call goes and who hears about it. Defaults: the team calendar, nobody. */
+interface Target {
+  calendar?: string
+  /** `all` has Google email the guests. */
+  notify?: 'all' | 'none'
 }
 
 // Access tokens last an hour. Keep one per isolate instead of minting one per request.
@@ -50,8 +65,8 @@ async function accessToken(env: Env): Promise<string> {
   return cached.token
 }
 
-const eventsUrl = `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(CALENDAR_ID)}/events`
-const eventUrl = (id: string) => `${eventsUrl}/${encodeURIComponent(id)}`
+const eventsUrl = (calendar = CALENDAR_ID) => `https://www.googleapis.com/calendar/v3/calendars/${encodeURIComponent(calendar)}/events`
+const eventUrl = (id: string, calendar?: string) => `${eventsUrl(calendar)}/${encodeURIComponent(id)}`
 
 async function call(
   env: Env,
@@ -81,7 +96,7 @@ export async function listEvents(env: Env, timeMin: string, timeMax: string): Pr
   do {
     const params = new URLSearchParams({ timeMin, timeMax, singleEvents: 'true', orderBy: 'startTime', maxResults: '250' })
     if (pageToken) params.set('pageToken', pageToken)
-    const res = await call(env, `${eventsUrl}?${params}`)
+    const res = await call(env, `${eventsUrl()}?${params}`)
     if (!res.ok) return failed(res, 'list')
     const body = (await res.json()) as { items?: CalendarEvent[]; nextPageToken?: string }
     events.push(...(body.items ?? []))
@@ -90,15 +105,32 @@ export async function listEvents(env: Env, timeMin: string, timeMax: string): Pr
   return events
 }
 
-export async function getEvent(env: Env, id: string): Promise<CalendarEvent> {
-  const res = await call(env, eventUrl(id))
-  if (res.status === 404 || res.status === 410) throw error(404, 'That event no longer exists in the calendar')
+/** The event, or null if there isn't one. A deleted event comes back with status "cancelled". */
+export async function findEvent(env: Env, id: string, calendar?: string): Promise<CalendarEvent | null> {
+  const res = await call(env, eventUrl(id, calendar))
+  if (res.status === 404 || res.status === 410) return null
   if (!res.ok) return failed(res, 'read')
   return res.json()
 }
 
+export async function getEvent(env: Env, id: string): Promise<CalendarEvent> {
+  const event = await findEvent(env, id)
+  if (!event || event.status === 'cancelled') throw error(404, 'That event no longer exists in the calendar')
+  return event
+}
+
+export async function insertEvent(env: Env, fields: object, { calendar, notify = 'none' }: Target = {}): Promise<CalendarEvent> {
+  const res = await call(env, `${eventsUrl(calendar)}?sendUpdates=${notify}`, {
+    method: 'POST',
+    headers: { 'content-type': 'application/json' },
+    body: JSON.stringify(fields)
+  })
+  if (!res.ok) return failed(res, 'create')
+  return res.json()
+}
+
 /**
- * Writes a new description and/or title, conditional on the event still being
+ * Writes the given fields, conditional on the event still being
  * the version that was read. Returns null if it changed in between; the caller
  * reports that as a conflict. Patching one instance of a recurring event only
  * changes that one Sunday.
@@ -106,9 +138,10 @@ export async function getEvent(env: Env, id: string): Promise<CalendarEvent> {
 export async function patchEvent(
   env: Env,
   event: CalendarEvent,
-  fields: { description?: string; summary?: string }
+  fields: object,
+  { calendar, notify = 'none' }: Target = {}
 ): Promise<CalendarEvent | null> {
-  const res = await call(env, eventUrl(event.id), {
+  const res = await call(env, `${eventUrl(event.id, calendar)}?sendUpdates=${notify}`, {
     method: 'PATCH',
     headers: { 'content-type': 'application/json', 'if-match': event.etag },
     body: JSON.stringify(fields)

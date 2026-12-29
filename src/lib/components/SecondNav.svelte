@@ -30,24 +30,24 @@
 <style>
   .second-nav.sticky {
     position: sticky;
-    bottom: 72px;
+    bottom: 0;
     z-index: 5;
     padding: 10px 0;
     background: var(--color-bg);
+    border-top: 1px solid var(--color-border);
   }
 
   @media (max-width: 640px) {
-    /* 53px is BottomNav's height: 8px padding + 44px items + 1px border. */
+    /* 53px is BottomNav's height: 8px of padding + 44px items + 1px border. */
     .second-nav.docked {
       position: fixed;
       left: 0;
       right: 0;
       bottom: calc(53px + env(safe-area-inset-bottom, 0px));
       z-index: 99;
-      padding: 8px 12px;
+      padding: 8px 16px;
       background: var(--color-surface);
       border-top: 1px solid var(--color-border);
-      box-shadow: 0 -4px 12px var(--color-shadow);
     }
   }
 </style>

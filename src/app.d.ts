@@ -52,6 +52,12 @@ declare global {
 				GOOGLE_CLIENT_SECRET?: string;
 				GOOGLE_REFRESH_TOKEN?: string;
 				/**
+				 * Calendar that holds the Google Calendar invites, e.g. `primary`
+				 * for the account's own. Never the public team calendar: guests'
+				 * emails would be on it. Without it, inviting is off.
+				 */
+				GOOGLE_INVITE_CALENDAR_ID?: string;
+				/**
 				 * The Apps Script mailer's web app URL and the secret it checks
 				 * (apps-script/Mailer.gs). Without them nothing is emailed.
 				 */

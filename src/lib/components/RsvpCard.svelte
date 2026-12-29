@@ -1,6 +1,6 @@
 <script lang="ts">
   import { format, isValid, parseISO } from 'date-fns'
-  import { calendarName, namesOf } from '$lib/parts'
+  import { calendarName, matchByNames, namesOf } from '$lib/parts'
   import SecondNav from './SecondNav.svelte'
   import type { PublicUser, RsvpPerson, RsvpRecord, RsvpStatus } from '$lib/types'
 
@@ -10,17 +10,20 @@
     user,
     rsvps = $bindable({}),
     people = $bindable({}),
-    assigned = false
+    assigned = false,
+    names = []
   }: {
     weekId: string
     user: PublicUser | null
     rsvps?: Record<string, RsvpRecord>
     people?: Record<string, RsvpPerson>
     /**
-     * On this week's lineup. Only they answer; everyone else just sees who's
-     * coming. On phones their buttons dock above the nav (SecondNav).
+     * On this week's lineup. Only they answer; everyone else sees the marks on
+     * the lineup. On phones their buttons dock above the nav (SecondNav).
      */
     assigned?: boolean
+    /** Everyone on the lineup. Their answers show there, so only others are listed here. */
+    names?: string[]
   } = $props()
 
   const OPTIONS: { status: RsvpStatus; label: string; icon: string }[] = [
@@ -29,7 +32,6 @@
     { status: 'no', label: "Can't", icon: '❌' }
   ]
 
-  let loading = $state(false)
   let saving = $state<RsvpStatus | null>(null)
   let error = $state<string | null>(null)
 
@@ -39,7 +41,13 @@
   })
 
   const myStatus = $derived(user ? (rsvps[user.email]?.status ?? null) : null)
-  const responses = $derived(Object.values(rsvps).sort((a, b) => a.email.localeCompare(b.email)))
+  /** Answered, then taken off the lineup: their mark has no row to sit on. */
+  const others = $derived(
+    Object.values(rsvps).filter((r) => {
+      const who = people[r.email]
+      return !who || !names.some((name) => matchByNames(name, [who], (p) => p.names))
+    })
+  )
 
   // Refetch whenever the selected week changes.
   $effect(() => {
@@ -51,7 +59,6 @@
     }
 
     let cancelled = false
-    loading = true
     error = null
 
     fetch(`/api/weeks/${encodeURIComponent(id)}/rsvp`)
@@ -62,10 +69,7 @@
         people = body.people ?? {}
       })
       .catch(() => {
-        if (!cancelled) error = 'Could not load responses.'
-      })
-      .finally(() => {
-        if (!cancelled) loading = false
+        if (!cancelled) error = "Couldn't load who's coming. Reload to try again."
       })
 
     return () => {
@@ -107,225 +111,130 @@
       }
     } catch {
       rsvps = previous
-      error = 'Could not save. Please try again.'
+      error = "Couldn't save your answer. Try again."
     } finally {
       saving = null
     }
   }
 
-  function iconFor(status: RsvpStatus): string {
-    return OPTIONS.find((o) => o.status === status)?.icon ?? ''
-  }
-
-  function nameFor(email: string): string {
-    if (email === user?.email) return 'You'
-    return people[email]?.name ?? email.split('@')[0]
-  }
+  const labelOf = (status: RsvpStatus) => OPTIONS.find((o) => o.status === status)!
+  const nameFor = (email: string) => (email === user?.email ? 'You' : (people[email]?.name ?? email.split('@')[0]))
 </script>
 
-<section class="rsvp" class:docked={assigned}>
-  <h3 class="title">
-    {#if user && assigned}
-      <span class="ask">Can you make it?</span>
-      <span class="docked-title">Responses</span>
-    {:else}
-      Responses
-    {/if}
-  </h3>
-
-  {#if !user}
-    <p class="signed-out">
-      <a href="/login">Sign in</a> to RSVP for this week.
-    </p>
-  {:else if assigned}
-    <SecondNav label="Your RSVP{dateLabel ? ` for ${dateLabel}` : ''}">
-      <div class="dock">
-        <span class="dock-label" aria-hidden="true">
-          <span class="dock-date">{dateLabel}</span>
-          <span class="dock-ask">Can you make it?</span>
-        </span>
-        <div class="options">
-          {#each OPTIONS as option}
-            <button
-              class="option"
-              class:selected={myStatus === option.status}
-              disabled={saving !== null}
-              aria-pressed={myStatus === option.status}
-              onclick={() => setStatus(option.status)}
-            >
-              <span aria-hidden="true">{option.icon}</span>
-              {option.label}
-            </button>
-          {/each}
-        </div>
-      </div>
-    </SecondNav>
-  {/if}
-
-  {#if user}
-    {#if error}
-      <p class="error" role="alert">{error}</p>
-    {/if}
-
-    {#if loading && responses.length === 0}
-      <p class="muted">Loading responses…</p>
-    {:else if responses.length > 0}
-      <ul class="responses">
-        {#each responses as response}
-          <li>
-            <span aria-hidden="true">{iconFor(response.status)}</span>
-            <span class="who">{nameFor(response.email)}</span>
-            <span class="status">{response.status}</span>
-          </li>
+{#if user && assigned}
+  <SecondNav label="Can you make it on {dateLabel}?">
+    <div class="ask">
+      <span class="question" aria-hidden="true">Can you make it?</span>
+      <div class="options">
+        {#each OPTIONS as option (option.status)}
+          <button
+            class:selected={myStatus === option.status}
+            disabled={saving !== null}
+            aria-pressed={myStatus === option.status}
+            onclick={() => setStatus(option.status)}
+          >
+            <span aria-hidden="true">{option.icon}</span>
+            {option.label}
+          </button>
         {/each}
-      </ul>
-    {:else}
-      <p class="muted">No responses yet.{assigned ? ' Be the first.' : ''}</p>
-    {/if}
-  {/if}
-</section>
+      </div>
+    </div>
+  </SecondNav>
+{/if}
+
+{#if user && error}
+  <p class="error" role="alert">{error}</p>
+{/if}
+
+{#if user && others.length > 0}
+  <div class="others">
+    <span>Answered, no longer on the lineup</span>
+    <ul>
+      {#each others as r (r.email)}
+        <li>
+          {nameFor(r.email)}
+          <span title={labelOf(r.status).label} role="img" aria-label={labelOf(r.status).label}>{labelOf(r.status).icon}</span>
+        </li>
+      {/each}
+    </ul>
+  </div>
+{/if}
 
 <style>
-  .rsvp {
-    margin: 20px 0;
-    padding: 16px;
-    background: var(--color-surface);
-    border: 1px solid var(--color-border);
-    border-radius: 12px;
+  .ask {
+    display: flex;
+    align-items: center;
+    justify-content: space-between;
+    gap: 12px;
   }
 
-  .title {
+  .question {
     font-size: 15px;
     font-weight: 600;
-    margin: 0 0 12px;
   }
 
   .options {
-    display: grid;
-    grid-template-columns: repeat(3, 1fr);
-    gap: 8px;
-  }
-
-  .option {
     display: flex;
-    flex-direction: column;
+    gap: 6px;
+  }
+
+  button {
+    display: inline-flex;
     align-items: center;
-    gap: 4px;
-    /* 48px keeps these comfortably tappable one-handed */
-    min-height: 48px;
-    padding: 10px 4px;
-    font-size: 14px;
-    font-weight: 600;
-    background: var(--color-bg);
+    justify-content: center;
+    gap: 6px;
+    min-height: 44px;
+    padding: 0 10px;
+    font-size: 15px;
+    font-weight: 500;
+    color: var(--color-text);
+    background: none;
     border: 1px solid var(--color-border);
-    border-radius: 10px;
-    cursor: pointer;
+    border-radius: var(--radius);
+    touch-action: manipulation;
   }
 
-  .option.selected {
-    background: var(--color-primary);
+  button.selected {
+    background: var(--color-bg-active);
     border-color: var(--color-primary);
-    color: var(--color-on-primary);
   }
 
-  .option:disabled {
-    opacity: 0.6;
+  button:disabled {
     cursor: default;
   }
 
-  .responses {
-    list-style: none;
-    margin: 14px 0 0;
-    padding: 12px 0 0;
-    border-top: 1px solid var(--color-border-soft);
+  /* In place on PC, where nothing docks: the space before the lineup. */
+  @media (min-width: 641px) {
+    .ask {
+      margin-bottom: 24px;
+    }
   }
 
-  .responses li {
-    display: grid;
-    grid-template-columns: 22px 1fr auto;
-    align-items: center;
-    padding: 5px 0;
-    font-size: 14px;
-  }
-
-  .who {
-    font-weight: 500;
-  }
-
-  .status {
-    color: var(--color-text-secondary);
-    text-transform: capitalize;
-    font-size: 13px;
-  }
-
-  .docked-title,
-  .dock-label {
-    display: none;
-  }
-
-  /* Docked (phones): SecondNav pins the bar; this lays out its contents. */
   @media (max-width: 640px) {
-    .docked .ask {
-      display: none;
-    }
-
-    .docked .docked-title {
-      display: inline;
-    }
-
-    .docked .dock {
-      display: flex;
-      align-items: center;
-      gap: 10px;
-    }
-
-    .docked .dock-label {
-      display: flex;
+    button {
       flex-direction: column;
-      flex: 1;
-      min-width: 0;
-      line-height: 1.25;
+      gap: 0;
+      min-width: 58px;
+      padding: 0 6px;
+      font-size: 13px;
     }
-
-    .dock-date {
-      font-size: 12px;
-      color: var(--color-text-secondary);
-    }
-
-    .dock-ask {
-      font-size: 14px;
-      font-weight: 600;
-    }
-
-    .docked .options {
-      grid-template-columns: repeat(3, 62px);
-      gap: 6px;
-    }
-
-    .docked .option {
-      min-height: 44px;
-      padding: 4px;
-      gap: 1px;
-      font-size: 12px;
-    }
-
-    .docked .responses {
-      margin-top: 0;
-      padding-top: 0;
-      border-top: none;
-    }
-  }
-
-  .muted,
-  .signed-out {
-    font-size: 14px;
-    color: var(--color-text-secondary);
-    margin: 12px 0 0;
   }
 
   .error {
-    font-size: 13px;
-    color: var(--color-danger);
-    margin: 10px 0 0;
+    margin-bottom: 16px;
+  }
+
+  .others {
+    margin-bottom: 16px;
+    font-size: 15px;
+    color: var(--color-text-secondary);
+  }
+
+  ul {
+    display: flex;
+    flex-wrap: wrap;
+    gap: 4px 16px;
+    list-style: none;
+    color: var(--color-text);
   }
 </style>

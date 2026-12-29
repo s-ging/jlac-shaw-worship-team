@@ -1,11 +1,10 @@
 <script lang="ts">
   import { onMount } from 'svelte'
-  import BottomNav from '$lib/components/BottomNav.svelte'
   import Lineup from '$lib/components/Lineup.svelte'
   import RsvpCard from '$lib/components/RsvpCard.svelte'
   import { fetchMonthEvents } from '$lib/google-calendar'
   import { extractLineup, isServiceEvent, writeLineup, type Lineup as LineupData } from '$lib/lineup'
-  import { writePlaylist, writeTheme, type WeekInfo } from '$lib/week-info'
+  import { writeDevotion, writeNotes, writePlaylist, writeTheme, type WeekInfo } from '$lib/week-info'
   import { calendarName, isNamed, lineupNames, namesOf } from '$lib/parts'
   import { canEditSchedule } from '$lib/roles'
   import { loadRoster } from '../roster'
@@ -91,6 +90,8 @@
       const { after, info } = JSON.parse(String(init?.body)) as { after: LineupData; info: { before: WeekInfo; after: WeekInfo } }
       description = writeLineup(description, after)
       if (info.after.playlist !== info.before.playlist) description = writePlaylist(description, info.after.playlist)
+      if (info.after.devotion !== info.before.devotion) description = writeDevotion(description, info.after.devotion)
+      if (info.after.notes !== info.before.notes) description = writeNotes(description, info.after.notes)
       if (info.after.theme !== info.before.theme) summary = writeTheme(info.after.theme, serviceDate)
       return reply({ changes: [] })
     }
@@ -100,6 +101,7 @@
 
   // The lineup's Save bar takes the docked spot from the RSVP buttons while editing.
   let editingLineup = $state(false)
+  let lineup = $state<{ start: () => void }>()
   // Switching who you're viewing as remounts the lineup, closing any edit.
   $effect(() => {
     void viewerEmail
@@ -133,10 +135,11 @@
     <p class="muted">Loading the next service…</p>
   {:else}
     {#key viewerEmail}
-      <Lineup eventId={serviceDate} {description} {summary} canEdit={canEditSchedule(viewer)} {rsvps} {people} onSaved={() => {}} bind:editing={editingLineup} />
+      {#if canEditSchedule(viewer) && !editingLineup}<button class="btn" onclick={() => lineup?.start()}>Edit week</button>{/if}
+      <Lineup bind:this={lineup} eventId={serviceDate} {description} {summary} showAnswers {rsvps} {people} onSaved={() => {}} bind:editing={editingLineup} />
     {/key}
     {#if !editingLineup}
-      <RsvpCard weekId={serviceDate} user={viewer} bind:rsvps bind:people {assigned} />
+      <RsvpCard weekId={serviceDate} user={viewer} bind:rsvps bind:people {assigned} names={lineupNames(extractLineup(description))} />
     {/if}
 
     <details>
@@ -146,8 +149,6 @@
 {description}</pre>
     </details>
   {/if}
-
-  <BottomNav active="calendar" />
 </div>
 
 <style>

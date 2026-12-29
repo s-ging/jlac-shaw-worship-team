@@ -1,81 +1,75 @@
 <script lang="ts">
+  import { format, parseISO } from 'date-fns'
   import type { WeekWithDetails } from '$lib/types'
 
+  /** The month's Sundays side by side, each with who leads it. */
   let { weeks, selectedIndex, onSelect } = $props<{
     weeks: WeekWithDetails[]
     selectedIndex: number
     onSelect: (index: number) => void
   }>()
 
-  function getWorshipLeader(week: WeekWithDetails) {
-    const leader = week.assignments.find(a => a.instrument_slot === 'Lead Vocal')
-    return leader?.profile?.nickname || '—'
-  }
-
-  function formatDate(dateStr: string) {
-    const d = new Date(dateStr)
-    return d.toLocaleDateString('en-US', { month: 'short', day: 'numeric' })
-  }
+  const leaderOf = (week: WeekWithDetails) =>
+    week.assignments.find((a) => a.instrument_slot === 'Lead Vocal')?.profile?.nickname ?? ''
 </script>
 
-<div class="week-list">
-  {#each weeks as week, index}
+<div class="weeks">
+  {#each weeks as week, index (week.id)}
     <button
-      class="week-item {index === selectedIndex ? 'active' : ''}"
+      class:active={index === selectedIndex}
+      aria-pressed={index === selectedIndex}
+      aria-label="{format(parseISO(week.service_date), 'EEEE, MMMM d')}{leaderOf(week) ? `, led by ${leaderOf(week)}` : ''}"
       onclick={() => onSelect(index)}
     >
-      <span class="week-date">{formatDate(week.service_date)}</span>
-      <span class="week-leader">{getWorshipLeader(week)}</span>
+      <span class="day">{format(parseISO(week.service_date), 'd')}</span>
+      <span class="leader">{leaderOf(week)}</span>
     </button>
   {/each}
 </div>
 
 <style>
-  .week-list {
+  .weeks {
+    display: flex;
+    gap: 4px;
+    margin-bottom: 24px;
+  }
+
+  button {
     display: flex;
     flex-direction: column;
-    gap: 6px;
-    padding: 4px 0 16px 0;
-  }
-
-  .week-item {
-    width: 100%;
-    padding: 12px 16px;
-    border: 2px solid var(--color-border);
-    border-radius: var(--radius);
-    background: var(--color-surface);
-    cursor: pointer;
-    font-size: 15px;
-    display: flex;
-    justify-content: space-between;
     align-items: center;
-    font-family: inherit;
+    /* A month has at most five Sundays; fewer keep the same size. */
+    flex: 0 1 20%;
+    min-width: 0;
+    min-height: 56px;
+    padding: 6px 2px;
+    background: none;
+    border: none;
+    border-radius: var(--radius);
+    color: var(--color-text);
     touch-action: manipulation;
-    transition: all 0.15s;
-    text-align: left;
   }
 
-  .week-item:hover:not(.active) {
-    border-color: var(--color-text-muted);
+  button:hover {
     background: var(--color-bg-hover);
   }
 
-  .week-item.active {
-    border-color: var(--color-primary);
+  button.active {
     background: var(--color-bg-active);
-    border-left: 4px solid var(--color-primary);
   }
 
-  .week-item .week-date {
-    font-weight: 600;
+  .day {
     font-size: 15px;
-    color: var(--color-text);
+    font-weight: 600;
   }
 
-  .week-item .week-leader {
-    font-size: 14px;
+  .leader {
+    max-width: 100%;
+    min-height: 18px;
+    overflow: hidden;
+    text-overflow: ellipsis;
+    white-space: nowrap;
+    font-size: 13px;
     color: var(--color-text-secondary);
-    flex: 0;
-    margin: 0 12px;
   }
 </style>
