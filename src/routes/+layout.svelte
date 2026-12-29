@@ -102,7 +102,6 @@
   }
 
   .app-header {
-    position: relative;
     display: flex;
     flex-wrap: wrap;
     justify-content: space-between;
@@ -121,12 +120,10 @@
     text-decoration: none;
   }
 
-  /* Centred over the page, and no taller than the bar already is. */
+  /* Beside the bell. The negative margin keeps the bar the height it is on other pages. */
   .view {
-    position: absolute;
-    left: 50%;
-    width: 200px;
-    translate: -50% 0;
+    width: 180px;
+    margin: -8px 0 -8px auto;
   }
 
   .app-title:hover {
