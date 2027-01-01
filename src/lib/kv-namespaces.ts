@@ -25,7 +25,7 @@ export const NAMESPACE_INFO: Record<KvNamespaceName, NamespaceInfo> = {
   LOG_KV: { label: 'Changelog', hint: 'log:{time}:{id}, read-only', prefix: 'log:', readOnly: true },
   NOTIFY_KV: {
     label: 'Notifications',
-    hint: 'notify:{email}:{date}, week:{date}, invite:{date}, seen:{email}, sent:{email}:{day}; expire on their own',
+    hint: 'notify:{email}:{date}, week:{date}, invite:{date}, seen:{email}, sent:{email}:{day}, attempts:{email}; expire on their own',
     prefix: 'notify:',
     readOnly: false
   }

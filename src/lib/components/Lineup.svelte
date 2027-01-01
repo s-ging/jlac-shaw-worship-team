@@ -1,6 +1,6 @@
 <script lang="ts">
   import { editorSlots, extractLineup, labelKey, missingParts, PRESET_SLOTS, type Requirement, type Lineup, type LineupSection, type LineupSlot } from '$lib/lineup'
-  import { calendarName, joinNames, lineupNames, matchByNames, matchUser, nameKey, PARTS, slotParts, splitNames, userParts } from '$lib/parts'
+  import { calendarName, devotionAfter, joinNames, lineupNames, matchByNames, matchUser, nameKey, PARTS, slotParts, splitNames, userParts } from '$lib/parts'
   import type { PublicUser, RsvpPerson, RsvpRecord, RsvpStatus } from '$lib/types'
   import { extractDevotion, extractInfo, isPlaylistUrl, NOTES_LIMIT, type WeekInfo } from '$lib/week-info'
   import SecondNav from './SecondNav.svelte'
@@ -209,8 +209,10 @@
     }
   }
 
-  /** The Devotion Leader is picked from the lineup, plus whoever the calendar names now. */
-  const devotionChoices = $derived([...new Set([...(editing ? lineupNames(draft()) : []), devotion].filter(Boolean))])
+  /** What was picked, unless that person has left the lineup. Putting them back brings it back. */
+  const devotionLeader = $derived(editing ? devotionAfter(devotion, { devotion: originalInfo.devotion, lineup: original }, draft(), team) : '')
+  /** Picked from the lineup, plus a guest the calendar already names. */
+  const devotionChoices = $derived([...new Set([...(editing ? lineupNames(draft()) : []), devotionLeader].filter(Boolean))])
 
   /** 📖 goes on that person's first row only, since one name can hold several parts. */
   const devotionKey = $derived(nameKey(extractDevotion(description)))
@@ -305,7 +307,7 @@
         body: JSON.stringify({
           before: original,
           after,
-          info: { before: originalInfo, after: { theme: theme.trim(), playlist: playlist.trim(), devotion, notes } }
+          info: { before: originalInfo, after: { theme: theme.trim(), playlist: playlist.trim(), devotion: devotionLeader, notes } }
         })
       })
       if (!res.ok) {
@@ -423,7 +425,7 @@
       <!-- Last, because it's picked from the team below and follows it as it changes. -->
       <label class="field">
         <span class="field-label">📖 Devotion Leader</span>
-        <select id="devotion" class="pick" class:blank={!devotion} bind:value={devotion} disabled={saving}>
+        <select id="devotion" class="pick" class:blank={!devotionLeader} bind:value={() => devotionLeader, (name) => (devotion = name)} disabled={saving}>
           <option value="">{devotionChoices.length > 0 ? 'Empty' : 'Pick the team first'}</option>
           {#each devotionChoices as name (name)}
             <option value={name}>{name}</option>

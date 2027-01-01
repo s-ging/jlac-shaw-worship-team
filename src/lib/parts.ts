@@ -151,6 +151,17 @@ export function lineupNames(lineup: Lineup): string[] {
   return [...lineup.slots.map((s) => s.name.trim()).filter(Boolean), ...splitNames(lineup.media)]
 }
 
+/**
+ * The Devotion Leader once the lineup is edited: '' if they were on it and no
+ * longer are. Someone who was never on it is a guest the calendar names, and stays.
+ */
+export function devotionAfter(name: string, before: { devotion: string; lineup: Lineup }, after: Lineup, team: PublicUser[]): string {
+  const on = (lineup: Lineup) =>
+    lineupNames(lineup).some((n) => nameKey(n) === nameKey(name) || (matchUser(name, team) !== null && matchUser(n, team) === matchUser(name, team)))
+  const guest = nameKey(name) === nameKey(before.devotion) && !on(before.lineup)
+  return guest || on(after) ? name : ''
+}
+
 /** "Sam and Chan", "Sam, Chan & Jo" → ["Sam", "Chan", "Jo"]. */
 export function splitNames(text: string): string[] {
   return text

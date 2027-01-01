@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit'
 import { hashPassword } from '$lib/server/crypto'
-import { getUser, normalizeEmail, putUser, toPublicUser } from '$lib/server/kv'
+import { clearWrongPasswords, getUser, normalizeEmail, putUser, toPublicUser } from '$lib/server/kv'
 import { appendLog } from '$lib/server/log'
 import { requireEnv } from '$lib/server/platform'
 import { requireRole } from '$lib/server/auth'
@@ -107,6 +107,8 @@ export const PATCH: RequestHandler = async (event) => {
   if (changes.length === 0) return json({ user: toPublicUser(user) })
 
   await putUser(env, next)
+  // A new password also ends the pause after too many wrong ones.
+  if (next.passwordHash !== user.passwordHash) await clearWrongPasswords(env, email)
   await appendLog(env, actor, 'user.updated', `updated ${next.name}: ${changes.join(', ')}`, { email })
   return json({ user: toPublicUser(next) })
 }

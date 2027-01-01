@@ -51,5 +51,18 @@ const described = event('June', '2026-06-01', '2026-07-01', '<b>Theme: Old</b><b
 assert.deepEqual(t.themeFields('2026-06', 'New', described), { summary: '"New"', description: '<b>Theme: New</b><br>More' })
 assert.deepEqual(t.periodSpan('2026-12'), { start: '2026-12-01', end: '2027-01-01' })
 
+// The Devotion Leader goes when they leave the lineup; a guest who was never on it stays.
+const p = await vite.ssrLoadModule('/src/lib/parts.ts')
+const team = ['Chan', 'Ron'].map((name) => ({ name, aliases: [name, `${name}ny`] }))
+const on = (...names) => ({ slots: names.map((name) => ({ section: 'instrumentalists', label: 'Bass', name })), media: '' })
+const before = { devotion: 'Chan', lineup: on('Chan') }
+assert.equal(p.devotionAfter('Chan', before, on('Chan', 'Ron'), team), 'Chan')
+assert.equal(p.devotionAfter('Chan', before, on('Ron'), team), '')
+assert.equal(p.devotionAfter('Chan', before, on('Channy'), team), 'Chan')
+assert.equal(p.devotionAfter('Chan', before, { slots: [], media: 'Ron and Chan' }, team), 'Chan')
+assert.equal(p.devotionAfter('Ron', before, on('Chan'), team), '')
+assert.equal(p.devotionAfter('Pam', { devotion: 'Pam', lineup: on('Chan') }, on('Ron'), team), 'Pam')
+assert.equal(p.devotionAfter('', before, on('Ron'), team), '')
+
 await vite.close()
 console.log('calendar text: all checks passed')

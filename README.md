@@ -39,7 +39,8 @@ is sent to **Me** to choose their own before they can use the app. Everyone can
 change their password and nickname under **Me** any time.
 
 **Reset a password.** **Admin** → **Edit** on the person → type a new password → Save.
-There is no self-serve reset.
+There is no self-serve reset. Ten wrong passwords pause sign-in for that account for an
+hour; a reset ends the pause. People already signed in stay signed in.
 
 **Remove someone.** **Admin** → **Edit** → uncheck **Active**. They are signed out
 immediately and can't sign in; their history stays in the log.
@@ -203,7 +204,7 @@ preview deployments, so testing never touches real data.
 npm install
 npm run dev          # local KV lives under .wrangler/ and starts empty
 npm run check        # type check
-npm test             # what the app writes into calendar events reads back the same
+npm test             # calendar text reads back the same; sign-in pauses after wrong passwords
 ```
 
 `.env` holds local secrets (never committed): `BOOTSTRAP_SECRET`,

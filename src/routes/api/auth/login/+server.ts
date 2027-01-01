@@ -1,6 +1,6 @@
 import { error, json } from '@sveltejs/kit'
 import { generateToken, verifyPassword } from '$lib/server/crypto'
-import { getUser, newSession, putSession, toPublicUser } from '$lib/server/kv'
+import { clearWrongPasswords, countWrongPassword, getUser, MAX_ATTEMPTS, newSession, putSession, toPublicUser, wrongPasswords } from '$lib/server/kv'
 import { requireEnv } from '$lib/server/platform'
 import { setSessionCookie } from '$lib/server/auth'
 import type { RequestHandler } from './$types'
@@ -22,10 +22,17 @@ export const POST: RequestHandler = async (event) => {
   const user = await getUser(env, email)
 
   // One message for every failure mode. Distinguishing "no such user" from
-  // "wrong password" would let anyone enumerate who is on the team.
-  const invalid = () => error(401, 'Incorrect email or password')
+  // "wrong password" would let anyone enumerate who is on the team, and so would
+  // saying "paused" only for real accounts.
+  const invalid = () => error(401, `Incorrect email or password. After ${MAX_ATTEMPTS} wrong tries, sign-in pauses for an hour.`)
   if (!user || !user.active) throw invalid()
-  if (!(await verifyPassword(password, user.passwordHash))) throw invalid()
+  const wrong = await wrongPasswords(env, email)
+  if (wrong >= MAX_ATTEMPTS) throw invalid()
+  if (!(await verifyPassword(password, user.passwordHash))) {
+    await countWrongPassword(env, email, wrong)
+    throw invalid()
+  }
+  if (wrong > 0) await clearWrongPasswords(env, email)
 
   const token = generateToken()
   await putSession(env, {

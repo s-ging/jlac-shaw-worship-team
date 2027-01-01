@@ -36,6 +36,34 @@ export async function listUsers(env: Env): Promise<UserRecord[]> {
   return users.filter((u): u is UserRecord => u !== null)
 }
 
+// ---- Wrong passwords ----
+
+export const MAX_ATTEMPTS = 10
+/** An hour, which also keeps a guesser from using up KV's daily writes. */
+const ATTEMPTS_TTL = 60 * 60
+const attemptsKey = (email: string) => `attempts:${normalizeEmail(email)}`
+
+export async function wrongPasswords(env: Env, email: string): Promise<number> {
+  return Number((await env.NOTIFY_KV.get(attemptsKey(email))) ?? 0)
+}
+
+/**
+ * shortcut: KV counts late when guesses come many at once, so a burst can get
+ * some extra tries in. Add a Cloudflare rate limiting rule if that matters.
+ */
+export async function countWrongPassword(env: Env, email: string, already: number): Promise<void> {
+  try {
+    await env.NOTIFY_KV.put(attemptsKey(email), String(already + 1), { expirationTtl: ATTEMPTS_TTL })
+  } catch (err) {
+    // KV takes one write a second per key. The sign-in is refused either way.
+    console.error('Could not count a wrong password', err)
+  }
+}
+
+export async function clearWrongPasswords(env: Env, email: string): Promise<void> {
+  await env.NOTIFY_KV.delete(attemptsKey(email))
+}
+
 // ---- Sessions ----
 
 export async function getSession(env: Env, token: string): Promise<SessionRecord | null> {
